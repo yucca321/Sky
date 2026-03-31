@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>天堂與地獄 Web Game</title>
+  
+  <!-- 載入 Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  
+  <!-- 載入 React & ReactDOM -->
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  
+  <!-- 載入 Babel 以便在瀏覽器中編譯 JSX -->
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+  <!-- 自訂動畫與 3D 樣式 -->
+  <style>
+    body { margin: 0; overflow: hidden; background-color: #030712; }
+    
+    /* 確保 3D 屬性作用 */
+    .perspective-1000 { perspective: 1000px; }
+    .transform-style-3d { transform-style: preserve-3d; }
+    .backface-hidden { backface-visibility: hidden; }
+
+    /* --- 人物動作動畫 (1秒) --- */
+    
+    /* 往上飛升：微微下蹲後，仰角向上飛升 */
+    @keyframes charFlyUp {
+      0% { transform: scale(1) rotate(0deg); }
+      20% { transform: scale(1.1, 0.9) translateY(5px); } /* 蓄力 */
+      60% { transform: scale(1.2) rotate(-15deg) translateY(-20px); } /* 飛起 */
+      100% { transform: scale(1) rotate(0deg) translateY(0); }
+    }
+    .char-fly-up { animation: charFlyUp 1s cubic-bezier(0.25, 0.8, 0.25, 1) forwards; }
+
+    /* 往下1層：360度後空翻跌落 */
+    @keyframes charTumble {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(-360deg); }
+    }
+    .char-tumble { animation: charTumble 1s ease-in-out forwards; }
+
+    /* 往下2層：縮小並高速 720 度翻滾 */
+    @keyframes charFastTumble {
+      0% { transform: scale(1) rotate(0deg); }
+      50% { transform: scale(0.7) rotate(-360deg); }
+      100% { transform: scale(1) rotate(-720deg); }
+    }
+    .char-fast-tumble { animation: charFastTumble 1s ease-in-out forwards; }
+
+    /* --- 背景環境粒子特效 --- */
+    
+    @keyframes cloudFloat {
+      0% { transform: translateX(0); opacity: 0; }
+      10% { opacity: 0.6; }
+      90% { opacity: 0.6; }
+      100% { transform: translateX(200px); opacity: 0; }
+    }
+    .animate-cloud-slow { animation: cloudFloat 15s linear infinite; }
+    .animate-cloud-fast { animation: cloudFloat 10s linear infinite 2s; }
+
+    @keyframes fireRise {
+      0% { transform: translateY(0) scale(1); opacity: 0; }
+      20% { opacity: 0.8; }
+      80% { opacity: 0.8; }
+      100% { transform: translateY(-150px) scale(1.5); opacity: 0; }
+    }
+    .animate-fire-slow { animation: fireRise 6s ease-in infinite; }
+    .animate-fire-fast { animation: fireRise 4s ease-in infinite 1s; }
+
+    @keyframes leafFall {
+      0% { transform: translateY(0) rotate(0deg) translateX(0); opacity: 0; }
+      20% { opacity: 0.5; }
+      80% { opacity: 0.5; }
+      100% { transform: translateY(100px) rotate(180deg) translateX(30px); opacity: 0; }
+    }
+    .animate-leaf-fall { animation: leafFall 8s ease-in-out infinite; }
+
+    /* 淡入動畫 */
+    @keyframes fadeIn {
+      from { opacity: 0; transform: scale(0.95); }
+      to { opacity: 1; transform: scale(1); }
+    }
+    .animate-fade-in { animation: fadeIn 0.3s ease-out forwards; }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+
+  <!-- React 應用程式程式碼 -->
+  <script type="text/babel">
+    const { useState, useEffect } = React;
+
+    // --- 遊戲設定與資料 ---
+    const MAX_DRAWS = 7;
+
+    const CARD_TYPES = {
+      ANGEL: { id: 'angel', name: '天使', icon: '👼', effect: 1, color: 'text-blue-600', bg: 'bg-blue-100', border: 'border-blue-400', desc: '+1 層' },
+      LITTLE_DEMON: { id: 'little_demon', name: '小惡魔', icon: '👿', effect: -1, color: 'text-purple-600', bg: 'bg-purple-100', border: 'border-purple-400', desc: '-1 層' },
+      BIG_DEMON: { id: 'big_demon', name: '大惡魔', icon: '👹', effect: -2, color: 'text-red-600', bg: 'bg-red-100', border: 'border-red-400', desc: '-2 層' }
+    };
+
+    // 樓層陣列 (+7 到 -8)，共 16 層
+    const FLOORS = Array.from({ length: 16 }, (_, i) => 7 - i);
+
+    const generateDeck = () => {
+      let newDeck = [];
+      for (let i = 0; i < 11; i++) newDeck.push({ ...CARD_TYPES.ANGEL, uid: `angel_${i}` });
+      for (let i = 0; i < 7; i++) newDeck.push({ ...CARD_TYPES.LITTLE_DEMON, uid: `ldemon_${i}` });
+      for (let i = 0; i < 2; i++) newDeck.push({ ...CARD_TYPES.BIG_DEMON, uid: `bdemon_${i}` });
+      
+      for (let i = newDeck.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [newDeck[i], newDeck[j]] = [newDeck[j], newDeck[i]];
+      }
+      return newDeck;
+    };
+
+    const getPrize = (floor) => {
+      if (floor <= -9) return 1000;
+      if (floor === -8) return 650;
+      if (floor === -7) return 500;
+      if (floor === -6) return 350;
+      if (floor === -5) return 200;
+      if (floor >= -4 && floor <= 3) return 50;
+      if (floor === 4) return 200;
+      if (floor === 5) return 350;
+      if (floor === 6) return 500;
+      if (floor >= 7) return 650;
+      return 0;
+    };
+
+    function App() {
+      const [gameState, setGameState] = useState('intro'); // 'intro', 'playing', 'round-over', 'summary'
+      const [floor, setFloor] = useState(0);
+      const [drawsLeft, setDrawsLeft] = useState(MAX_DRAWS);
+      
+      const [sessionHistory, setSessionHistory] = useState([]); // 紀錄每一局的成績
+      
+      const [deck, setDeck] = useState([]);
+      const [selectedCardIndex, setSelectedCardIndex] = useState(null);
+      const [isDrawing, setIsDrawing] = useState(false);
+      const [isShuffling, setIsShuffling] = useState(false);
+      const [currentHistory, setCurrentHistory] = useState([]); 
+      const [earlyEndReason, setEarlyEndReason] = useState(null);
+      
+      // 控制人物內部的動作動畫 (飛升、翻滾)
+      const [charActionClass, setCharActionClass] = useState('');
+
+      // 初始化單局遊戲
+      const startRound = () => {
+        setFloor(0);
+        setDrawsLeft(MAX_DRAWS);
+        setCurrentHistory([]);
+        setSelectedCardIndex(null);
+        setEarlyEndReason(null);
+        setCharActionClass('');
+        setDeck(generateDeck());
+        setGameState('playing');
+      };
+
+      // 翻開卡牌邏輯
+      const handleCardClick = (index) => {
+        if (isDrawing || isShuffling || drawsLeft <= 0 || selectedCardIndex !== null) return;
+        
+        setIsDrawing(true);
+        setSelectedCardIndex(index);
+        const drawnCard = deck[index];
+
+        // 1. 等待卡牌翻開，給予 1.2 秒充足時間看清楚卡面
+        setTimeout(() => {
+          const newFloor = floor + drawnCard.effect;
+          const step = MAX_DRAWS - drawsLeft + 1;
+          
+          // 觸發人物動作動畫
+          if (drawnCard.effect > 0) setCharActionClass('char-fly-up');
+          else if (drawnCard.effect === -1) setCharActionClass('char-tumble');
+          else setCharActionClass('char-fast-tumble');
+          
+          // 更新樓層 (觸發外部容器的 top 移動)
+          setFloor(newFloor);
+          setCurrentHistory(prev => [...prev, { step, card: drawnCard, floor: newFloor }]);
+          setDrawsLeft(prev => prev - 1);
+          
+          const isGameOver = (drawsLeft - 1 <= 0) || (newFloor <= -8) || (newFloor >= 7);
+          if (newFloor <= -8 || newFloor >= 7) {
+            setEarlyEndReason(newFloor <= -8 ? '墮入地獄深淵' : '升入天堂頂端');
+          }
+
+          // 2. 等待 1 秒讓人物移動到定點
+          setTimeout(() => {
+            setCharActionClass(''); // 移除動作動畫，恢復站立
+
+            if (!isGameOver) {
+              // 洗牌
+              setSelectedCardIndex(null); 
+              setTimeout(() => {
+                setIsShuffling(true); 
+                setTimeout(() => setDeck(generateDeck()), 500); 
+                setTimeout(() => {
+                  setIsShuffling(false);
+                  setIsDrawing(false);
+                }, 1000); 
+              }, 500); 
+            } else {
+              // 該局結束
+              setSessionHistory(prev => [...prev, {
+                gameId: prev.length + 1,
+                finalFloor: newFloor,
+                prize: getPrize(newFloor)
+              }]);
+              setGameState('round-over');
+              setIsDrawing(false);
+            }
+          }, 1000); 
+        }, 1200); 
+      };
+
+      const endSession = () => {
+        setGameState('summary');
+      };
+
+      const restartCompletely = () => {
+        setSessionHistory([]);
+        setGameState('intro');
+      };
+
+      // 計算完美對齊的百分比 (共 15 個區間)
+      const getFloorPosition = (f) => {
+        const safeFloor = Math.max(-8, Math.min(7, f));
+        return `${((7 - safeFloor) / 15) * 100}%`;
+      };
+
+      // 取得右側動態背景環境
+      const envType = floor > 0 ? 'heaven' : floor === 0 ? 'earth' : 'hell';
+
+      // --- 渲染組件 ---
+      
+      const IntroModal = () => (
+        <div className="fixed inset-0 bg-black/90 flex items-center justify-center z-50 p-4">
+          <div className="bg-gray-800 text-white rounded-2xl p-8 max-w-md w-full text-center shadow-[0_0_30px_rgba(0,0,0,0.8)] border border-gray-600 relative overflow-hidden">
+            <div className="absolute top-0 left-0 w-full h-2 bg-gradient-to-r from-blue-500 via-green-500 to-red-500"></div>
+            <h1 className="text-3xl font-bold mb-2">👼 天堂與地獄 👹</h1>
+            <p className="text-gray-400 mb-6">翻開蓋牌，決定你的歸宿！</p>
+            <div className="text-left bg-gray-900 p-4 rounded-xl mb-6 text-sm space-y-2 border border-gray-700">
+              <p>💰 <strong>免費遊玩：</strong> 隨時可點擊「結束統計」結算成績</p>
+              <p>🃏 <strong>牌組 (20張)：</strong> 11 天使、7 小惡魔、2 大惡魔 (抽完洗牌)</p>
+              <p>⚠️ <strong>單局結束：</strong> 翻完 7 次，或到達 <span className="text-blue-400 font-bold">+7 層</span> / <span className="text-red-400 font-bold">-8 層</span></p>
+              <ul className="list-disc pl-5 mt-2 space-y-1 text-gray-300">
+                <li>👼 天使 <span className="text-blue-400 font-bold">🔺 往上 1 層</span></li>
+                <li>👿 小惡魔 <span className="text-purple-400 font-bold">🔻 往下 1 層</span></li>
+                <li>👹 大惡魔 <span className="text-red-400 font-bold">🔻🔻 往下 2 層</span></li>
+              </ul>
+            </div>
+            <button onClick={startRound} className="w-full bg-blue-600 hover:bg-blue-500 text-white font-bold py-3 rounded-xl shadow-lg transition-transform hover:scale-105">
+              開始遊戲
+            </button>
+          </div>
+        </div>
+      );
+
+      const RoundOverModal = () => (
+        <div className="fixed inset-0 bg-black/80 flex items-center justify-center z-50 p-4">
+          <div className="bg-gray-800 text-white rounded-2xl p-8 max-w-sm w-full text-center shadow-2xl border border-gray-600 animate-fade-in">
+            {earlyEndReason && (
+              <div className="bg-red-600 text-white text-sm font-bold py-1 px-4 rounded-full inline-block mb-4 shadow-lg">
+                 提早結束：{earlyEndReason}
+              </div>
+            )}
+            <h2 className="text-2xl font-bold mb-2">本局結束</h2>
+            <p className="text-gray-400 mb-6">您最終停留在 <span className="text-white font-bold text-xl">{floor} 層</span></p>
+            
+            <div className="bg-gray-900 border-2 border-yellow-500 rounded-xl p-6 mb-6 shadow-inner">
+              <p className="text-sm text-gray-400 font-bold mb-2">獲得彩票</p>
+              <p className="text-5xl font-black text-yellow-400 drop-shadow-md">+{getPrize(floor)}</p>
+            </div>
+
+            <div className="flex gap-3">
+              <button onClick={endSession} className="flex-1 bg-gray-600 hover:bg-gray-500 text-white font-bold py-3 rounded-xl transition-colors">
+                結束並統計
+              </button>
+              <button onClick={startRound} className="flex-1 bg-blue-600 hover:bg-blue-500 text-white font-bold py-3 rounded-xl shadow-lg transition-colors">
+                下一局
+              </button>
+            </div>
+          </div>
+        </div>
+      );
+
+      const SummaryModal = () => {
+        const totalPrizes = sessionHistory.reduce((sum, record) => sum + record.prize, 0);
+
+        return (
+          <div className="fixed inset-0 bg-black/90 flex items-center justify-center z-50 p-4">
+            <div className="bg-gray-800 text-white rounded-2xl p-6 md:p-8 max-w-md w-full text-center shadow-[0_0_40px_rgba(255,215,0,0.2)] border border-yellow-600 flex flex-col max-h-[90vh]">
+              <h2 className="text-3xl font-bold mb-1 text-yellow-500">🏆 最終統計</h2>
+              <p className="text-gray-400 mb-6">感謝您的遊玩！以下是您的戰績</p>
+              
+              <div className="bg-gray-900 rounded-xl p-6 mb-4 border border-gray-700 shadow-inner">
+                <p className="text-sm text-gray-400 font-bold mb-1">總計獲得彩票</p>
+                <p className="text-6xl font-black text-yellow-400 drop-shadow-lg">{totalPrizes}</p>
+              </div>
+
+              <div className="flex-1 overflow-y-auto bg-gray-900/50 rounded-lg p-3 mb-6 text-left border border-gray-700">
+                <p className="font-bold text-gray-300 mb-2 border-b border-gray-700 pb-2">📊 每局詳細紀錄</p>
+                {sessionHistory.length === 0 ? (
+                  <p className="text-gray-500 text-sm text-center py-4">沒有任何遊玩紀錄</p>
+                ) : (
+                  <div className="space-y-2">
+                    {sessionHistory.map((record) => (
+                      <div key={record.gameId} className="flex justify-between items-center text-sm bg-gray-800 p-3 rounded border border-gray-700 shadow-sm">
+                        <span className="text-gray-300">第 {record.gameId} 局 <span className="text-gray-500 text-xs ml-1">(抵達 {record.finalFloor} 層)</span></span>
+                        <span className="font-bold text-yellow-400">+{record.prize}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <button onClick={restartCompletely} className="w-full bg-blue-600 hover:bg-blue-500 text-white font-bold py-3 rounded-xl shadow-lg transition-transform hover:scale-105">
+                重新開始全新遊戲
+              </button>
+            </div>
+          </div>
+        );
+      };
+
+      // 動態背景特效組件
+      const EnvironmentEffects = ({ type }) => {
+        if (type === 'heaven') {
+          return (
+            <div className="absolute inset-0 overflow-hidden pointer-events-none">
+              <div className="absolute top-[10%] left-[-20%] text-6xl animate-cloud-slow opacity-60">☁️</div>
+              <div className="absolute top-[40%] left-[-30%] text-5xl animate-cloud-fast opacity-40">☁️</div>
+              <div className="absolute top-[70%] left-[-10%] text-4xl animate-cloud-slow opacity-50">☁️</div>
+              <div className="absolute inset-0 bg-gradient-to-b from-blue-400/20 to-transparent"></div>
+            </div>
+          );
+        }
+        if (type === 'hell') {
+          return (
+            <div className="absolute inset-0 overflow-hidden pointer-events-none">
+              <div className="absolute bottom-[-10%] left-[20%] text-3xl animate-fire-fast opacity-80">🔥</div>
+              <div className="absolute bottom-[-20%] left-[60%] text-4xl animate-fire-slow opacity-60">🔥</div>
+              <div className="absolute bottom-[-15%] left-[40%] text-2xl animate-fire-fast opacity-70">✨</div>
+              <div className="absolute inset-0 bg-gradient-to-t from-red-600/30 to-transparent"></div>
+            </div>
+          );
+        }
+        return (
+          <div className="absolute inset-0 overflow-hidden pointer-events-none">
+            <div className="absolute top-[30%] left-[50%] text-2xl animate-leaf-fall opacity-40">🍃</div>
+          </div>
+        );
+      };
+
+      return (
+        <div className="w-full h-screen flex bg-gray-950 font-sans overflow-hidden">
+          {gameState === 'intro' && <IntroModal />}
+          {gameState === 'round-over' && <RoundOverModal />}
+          {gameState === 'summary' && <SummaryModal />}
+          
+          {/* 左側主要區域：洗牌、翻牌、紀錄 */}
+          <div className="flex-1 flex flex-col items-center justify-between p-4 md:p-6 relative z-10 overflow-hidden">
+            
+            {/* 頂部狀態列 */}
+            <div className="w-full max-w-3xl bg-gray-900 py-3 px-6 rounded-xl border border-gray-800 flex justify-between items-center shrink-0 shadow-lg mb-4">
+               <span className="text-gray-300 font-bold text-lg tracking-wider">👼 天堂與地獄 👹</span>
+               <div className="flex items-center gap-4">
+                 <div className="text-right flex items-center gap-2">
+                   <span className="text-gray-400 text-sm hidden sm:inline">剩餘次數</span>
+                   <span className="text-xl font-black text-blue-400 bg-gray-950 px-3 py-1 rounded-lg border border-gray-800 shadow-inner">{drawsLeft}</span>
+                 </div>
+                 <button 
+                   onClick={endSession}
+                   className="bg-yellow-600 hover:bg-yellow-500 text-white font-bold py-1.5 px-4 rounded-lg text-sm shadow-md transition-colors"
+                 >
+                   結束統計
+                 </button>
+               </div>
+            </div>
+
+            {/* 核心：20 張卡牌選擇區 */}
+            <div className="relative w-full max-w-[400px] sm:max-w-[480px] aspect-[4/5] flex-1 my-auto">
+              {deck.map((card, idx) => {
+                const isFlipped = idx === selectedCardIndex;
+                let customStyle = {};
+                if (isShuffling) {
+                  const randomRotate = (idx % 5 - 2) * 15; 
+                  customStyle = { left: '50%', top: '50%', transform: `translate(-50%, -50%) rotate(${randomRotate}deg)`, width: '20%', height: '16%', zIndex: 30, transition: 'all 0.5s ease-in-out' };
+                } else {
+                  const col = idx % 4;
+                  const row = Math.floor(idx / 4);
+                  customStyle = {
+                    left: `${col * 25}%`, top: `${row * 20}%`, width: '23%', height: '18%', margin: '1%',
+                    zIndex: isFlipped ? 40 : 10,
+                    transition: 'all 0.5s cubic-bezier(0.4, 0, 0.2, 1)'
+                  };
+                }
+
+                return (
+                  <div key={idx} className="absolute cursor-pointer perspective-1000" style={customStyle} onClick={() => handleCardClick(idx)}>
+                    <div 
+                      className={`w-full h-full relative transform-style-3d transition-transform duration-700 ${!isFlipped && !isShuffling ? 'hover:-translate-y-1 hover:shadow-indigo-500/50' : ''}`}
+                      style={{ transform: isFlipped ? 'rotateY(180deg) scale(1.1)' : 'rotateY(0deg) scale(1)' }}
+                    >
+                      {/* 牌背 */}
+                      <div className="absolute inset-0 backface-hidden bg-gradient-to-br from-indigo-800 to-purple-950 rounded-xl border-2 border-indigo-500/50 flex flex-col items-center justify-center shadow-lg">
+                        <div className="text-3xl md:text-4xl opacity-30">🃏</div>
+                      </div>
+                      
+                      {/* 牌面 */}
+                      <div className={`absolute inset-0 backface-hidden ${card.bg} rounded-xl border-4 ${card.border} flex flex-col items-center justify-center shadow-2xl overflow-hidden`} style={{ transform: 'rotateY(180deg)' }}>
+                        <div className="text-5xl md:text-6xl drop-shadow-md mb-1">{card.icon}</div>
+                        <div className={`text-sm md:text-base font-black ${card.color} tracking-widest`}>{card.name}</div>
+                        <div className="absolute bottom-1 right-2 text-xs font-bold text-gray-500">{card.desc}</div>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+              {isShuffling && (
+                <div className="absolute inset-0 z-50 flex items-center justify-center pointer-events-none">
+                  <div className="bg-black/80 text-white px-8 py-3 rounded-full font-bold animate-pulse text-xl tracking-widest shadow-2xl border border-gray-700">洗牌中...</div>
+                </div>
+              )}
+            </div>
+
+            {/* 底部：該局抽卡順序 */}
+            <div className="w-full max-w-3xl bg-gray-900 rounded-xl border border-gray-800 p-4 shrink-0 shadow-lg mt-4">
+              <p className="text-sm t

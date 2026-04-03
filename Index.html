@@ -1,0 +1,1198 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>天堂與地獄：純CSS藝術巔峰</title>
+<style>
+    /* =========================================
+       1. 核心變數與基礎設定
+       ========================================= */
+    :root {
+        --p5-red: #e60012; --p5-black: #0a0a0a; --p5-dark: #1a1a1a;
+        --p5-white: #f4f4f4; --p5-blue: #00e1ff; --p5-gold: #ffcc00;
+        --bg-color: var(--p5-black);
+    }
+    * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+    body, html { 
+        margin: 0; padding: 0; width: 100%; height: 100%; 
+        font-family: "Impact", "Arial Black", sans-serif;
+        background-color: var(--bg-color); color: var(--p5-white);
+        overflow: hidden; transition: background-color 0.3s, box-shadow 0.3s; touch-action: none;
+    }
+    #card-area, #tower-area, .shop-content, .history-list, .letter-content, .shop-tabs {
+        touch-action: pan-x pan-y; overscroll-behavior: contain;
+    }
+    .scene { position: absolute; inset: 0; display: none; z-index: 10; flex-direction: column; width: 100%; height: 100%; }
+    .scene.active { display: flex; }
+
+    /* 按鈕 UI */
+    .p5-btn { 
+        background: var(--p5-red); color: white; border: none; 
+        padding: clamp(5px, 1.5vh, 10px) clamp(10px, 2vw, 20px); 
+        font-size: clamp(0.9rem, 2vw, 1.2rem); font-family: inherit; font-style: italic; cursor: pointer;
+        clip-path: polygon(5% 0, 100% 0, 95% 100%, 0% 100%); margin: 5px;
+        transition: transform 0.1s, filter 0.1s; text-shadow: 2px 2px 0 black; box-shadow: 4px 4px 0 black; flex-shrink: 0;
+    }
+    .p5-btn:active { transform: scale(0.95); filter: brightness(0.8); }
+    .p5-btn.dark { background: var(--p5-dark); color: var(--p5-white); }
+    .p5-btn.gold { background: var(--p5-gold); color: var(--p5-black); text-shadow: none; }
+    .p5-btn.small { padding: 5px 10px; font-size: clamp(0.8rem, 1.5vw, 1rem); box-shadow: 2px 2px 0 black; }
+    .p5-btn.disabled { filter: grayscale(1); opacity: 0.5; pointer-events: none; }
+
+    .ui-icon { display: inline-block; width: 1.2em; height: 1.2em; vertical-align: -0.2em; margin-right: 0.2em; }
+    .ui-pts { background: var(--p5-gold); clip-path: polygon(50% 0%, 65% 35%, 100% 50%, 65% 65%, 50% 100%, 35% 65%, 0% 50%, 35% 35%); }
+    .ui-tkt { background: repeating-linear-gradient(45deg, var(--p5-red), var(--p5-red) 2px, var(--p5-black) 2px, var(--p5-black) 4px); border: 1px solid var(--p5-white); clip-path: polygon(15% 0, 85% 0, 100% 15%, 100% 85%, 85% 100%, 15% 100%, 0 85%, 0 15%); }
+
+    /* =========================================
+       2. 全域異象與塔區 (Anomalies)
+       ========================================= */
+    #halftone-bg { position: absolute; inset: 0; z-index: 0; opacity: 0.2; background-image: radial-gradient(var(--p5-white) 1px, transparent 1px); background-size: 8px 8px; pointer-events: none; }
+    #fever-border { position: fixed; inset: 0; z-index: 95; pointer-events: none; display: none; box-sizing: border-box; }
+    #fever-avatar { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); font-size: clamp(30vh, 50vw, 50vh); z-index: 4; opacity: 0; pointer-events: none; display: flex; align-items: center; justify-content: center; text-shadow: 0 0 50px rgba(255,255,255,0.8); }
+
+    body.fever-angel #fever-border { display: block; border: 10px solid var(--p5-blue); animation: glowAngel 0.5s infinite alternate; }
+    body.fever-angel #fever-avatar { content: '👼'; animation: shoutAnimAngel 0.3s infinite alternate; opacity: 0.4; }
+    body.fever-demon #fever-border { display: block; border: 15px solid var(--p5-red); animation: glowDemon 0.2s infinite alternate; }
+    body.fever-demon #fever-avatar { content: '👿'; animation: shoutAnimDemon 0.1s infinite alternate; opacity: 0.4; filter: contrast(2) brightness(0.5) drop-shadow(0 0 50px red); }
+
+    @keyframes glowAngel { 0% { box-shadow: inset 0 0 20px var(--p5-white); border-color: var(--p5-blue); } 100% { box-shadow: inset 0 0 80px var(--p5-gold); border-color: var(--p5-white); } }
+    @keyframes glowDemon { 0% { box-shadow: inset 0 0 50px #f00; border-color: #800; } 100% { box-shadow: inset 0 0 150px #f00; border-color: #f00; } }
+    @keyframes shoutAnimAngel { 0% { transform: translate(-50%, -50%) scale(1); } 100% { transform: translate(-50%, -50%) scale(1.15); filter: brightness(1.5); } }
+    @keyframes shoutAnimDemon { 0% { transform: translate(-52%, -48%) scale(1.2); } 100% { transform: translate(-48%, -52%) scale(1.4); filter: hue-rotate(20deg); } }
+
+    body.suspense-mode { animation: heartbeatBorder 1s infinite; }
+    body.suspense-mode #left-panel { filter: brightness(0.2); }
+    @keyframes heartbeatBorder { 0%, 100% { box-shadow: inset 0 0 20px var(--p5-red); } 15% { box-shadow: inset 0 0 100px var(--p5-red); } 30% { box-shadow: inset 0 0 40px var(--p5-red); } 45% { box-shadow: inset 0 0 120px var(--p5-red); } }
+
+    #fever-fx-layer { position: absolute; inset: 0; z-index: 5; pointer-events: none; overflow: hidden; }
+    .feather { position: absolute; width: 15px; height: 30px; background: white; border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%; filter: drop-shadow(0 0 8px white); opacity: 0.9; animation: fall linear forwards; }
+    .ember { position: absolute; width: 8px; height: 8px; background: #ff4500; border-radius: 50%; filter: drop-shadow(0 0 8px red); opacity: 1; animation: rise linear forwards; box-shadow: 0 0 10px #ff0; }
+    @keyframes fall { to { transform: translateY(100vh) rotate(720deg) translateX(50px); opacity: 0; } }
+    @keyframes rise { to { transform: translateY(-100vh) scale(0) translateX(-50px); opacity: 0; } }
+
+    /* =========================================
+       3. 狀態列與 HUD
+       ========================================= */
+    #hud {
+        display: flex; justify-content: space-between; align-items: center; padding: clamp(5px, 1vh, 10px) clamp(10px, 2vw, 20px);
+        background: linear-gradient(135deg, var(--p5-black) 80%, var(--p5-red) 80%);
+        border-bottom: 4px solid var(--p5-white); z-index: 20; position: relative; flex-shrink: 0;
+        clip-path: polygon(0 0, 100% 0, 100% 80%, 95% 100%, 0 100%);
+    }
+    .stat-group { display: flex; gap: clamp(5px, 2vw, 15px); align-items: center; flex-wrap: wrap; }
+    .stat { font-size: clamp(1rem, 2.5vw, 1.2rem); display: flex; align-items: center; gap: 5px; text-shadow: 2px 2px 0 var(--p5-red); }
+    #title-display { font-size: clamp(0.7rem, 2vw, 1rem); color: var(--p5-gold); border: 1px solid var(--p5-gold); padding: 2px 8px; border-radius: 12px; background: rgba(0,0,0,0.5); display: none; }
+    
+    #combo-container { position: absolute; right: 10px; top: 10px; z-index: 100; opacity: 0; pointer-events: none; transform: rotate(-5deg); }
+    #combo-container.active { opacity: 1; animation: p5ComboImpact 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards; }
+    .combo-box { background: var(--p5-black); border: 3px solid var(--p5-white); padding: 5px 15px; clip-path: polygon(5% 0, 100% 0, 95% 100%, 0 100%); display: flex; align-items: baseline; gap: 10px; box-shadow: 4px 4px 0 var(--p5-red); }
+    .combo-title { font-size: clamp(1.2rem, 3vw, 1.8rem); color: var(--p5-red); font-style: italic; }
+    .combo-count { font-size: clamp(2rem, 5vw, 3rem); color: var(--p5-gold); -webkit-text-stroke: 1px var(--p5-black); line-height: 0.8; }
+    @keyframes p5ComboImpact { 0% { transform: rotate(-15deg) scale(2) translate(20px, 20px); opacity: 0; filter: brightness(2) contrast(1.5); } 50% { transform: rotate(-5deg) scale(0.8) translate(-5px, -5px); opacity: 1; filter: brightness(1.2); } 100% { transform: rotate(-5deg) scale(1) translate(0, 0); opacity: 1; filter: brightness(1) contrast(1); } }
+
+    #sys-msg-bar { background: rgba(10,10,10,0.85); border-bottom: 2px solid var(--p5-red); padding: 5px 15px; display: flex; align-items: center; gap: 10px; z-index: 15; flex-shrink: 0; backdrop-filter: blur(2px); box-shadow: 0 2px 10px rgba(0,0,0,0.5); }
+    .msg-label { background: var(--p5-red); color: white; padding: 2px 10px; font-style: italic; font-weight: bold; font-size: clamp(0.7rem, 2vw, 0.9rem); clip-path: polygon(10% 0, 100% 0, 90% 100%, 0 100%); flex-shrink: 0; }
+    #sys-msg-text { color: var(--p5-white); font-size: clamp(0.85rem, 2.2vw, 1rem); font-family: monospace; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1; text-shadow: 1px 1px 0 black; }
+    .typewriter-anim { animation: typeWriter 0.4s steps(30, end) forwards; }
+    @keyframes typeWriter { from { width: 0; opacity: 0; } to { width: 100%; opacity: 1; } }
+
+    /* =========================================
+       4. 遊戲主區塊佈局 (75% / 25%)
+       ========================================= */
+    #game-board { flex: 1; display: flex; flex-direction: row; position: relative; z-index: 10; overflow: hidden; width: 100%; }
+    
+    #left-panel { flex: 0 0 75%; width: 75%; display: flex; flex-direction: column; background: rgba(0,0,0,0.5); position: relative; transition: background 0.3s; z-index: 1; }
+    #card-area { flex: 1; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: clamp(4px, 1.5vw, 10px); padding: clamp(5px, 2vw, 15px); align-content: center; justify-content: center; overflow-y: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; z-index: 2; position: relative; transition: padding 0.3s; }
+    
+    .card { aspect-ratio: 2/3; width: 100%; background: var(--p5-red); border: 2px solid var(--p5-white); border-radius: clamp(4px, 1vw, 8px); display: flex; justify-content: center; align-items: center; font-size: 2rem; cursor: pointer; position: relative; overflow: hidden; transition: transform 0.2s, filter 0.2s, background 0.3s; box-shadow: 4px 4px 0 var(--p5-black); }
+    .card.flipping { transform: scaleX(0); } 
+    .card.revealed { background: var(--p5-white) !important; border-color: var(--p5-black) !important; pointer-events: none; box-shadow: none !important; }
+    .card.revealed::before { display: none !important; } 
+    .card.revealed .content { display: block; transform: scaleX(1); animation: popCard 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275); }
+    .card .content { display: none; font-size: clamp(1.5rem, 5vw, 3rem); text-align: center;} 
+    .card.verified { filter: brightness(0.6) grayscale(0.5); } 
+    .card.peeked { filter: sepia(1) hue-rotate(180deg); }
+    .hit-stop { filter: brightness(2) grayscale(1) contrast(1.5) !important; transform: scale(1.1) !important; z-index: 50; }
+    .card.holo::after { content: ''; position: absolute; inset: -50%; background: linear-gradient(135deg, rgba(255,255,255,0) 30%, rgba(255,215,0,0.6) 50%, rgba(255,255,255,0) 70%); mix-blend-mode: overlay; transform: rotate(45deg) translateY(-100%); animation: holoSweep 2.5s infinite; pointer-events: none; z-index: 10;}
+    .card.shattering { filter: grayscale(1) brightness(2); } .card.shattered { animation: shatter 0.5s forwards; }
+    
+    #bottom-ui { background: var(--p5-black); border-top: 2px solid #333; padding: clamp(5px, 1.5vh, 10px); display: flex; flex-direction: column; gap: clamp(5px, 1vh, 10px); z-index: 30; flex-shrink: 0;}
+    #action-bar, #verify-bar { display: flex; justify-content: center; gap: clamp(5px, 2vw, 10px); flex-wrap: wrap; align-items: center;}
+    #history-bar { display: flex; justify-content: center; gap: clamp(2px, 1vw, 5px); background: #0a0a0a; padding: 5px; border-radius: 5px; border: 1px inset #333; flex-wrap: wrap; }
+    .history-slot { width: clamp(25px, 4vw, 35px); height: clamp(35px, 6vw, 45px); background: #222; border: 1px dashed #555; display: flex; justify-content: center; align-items: center; font-size: clamp(1rem, 2vw, 1.2rem); overflow: hidden; }
+    #verify-btn-container { position: absolute; inset: 0; display: none; justify-content: center; align-items: center; background: rgba(0,0,0,0.6); z-index: 50; backdrop-filter: blur(3px); }
+
+    /* 右側塔區 */
+    #tower-wrapper { flex: 0 0 25%; width: 25%; position: relative; background: #000; border-left: 2px solid var(--p5-white); overflow: hidden; z-index: 2; }
+    #tower-bg-layer { position: absolute; inset: 0; z-index: 0; pointer-events: none; transition: all 0.5s; opacity: 0.8; }
+    
+    /* 🩸 絕對地獄覆蓋 (-1F ~ -9F) */
+    #tower-wrapper.in-hell #tower-bg-layer::after { content: ''; position: absolute; inset: 0; background: repeating-linear-gradient(45deg, rgba(230,0,18,0.4) 0, rgba(230,0,18,0.4) 10px, transparent 10px, transparent 20px); mix-blend-mode: color-burn; animation: hellStripeScroll 2s linear infinite; z-index: 10; }
+    #tower-wrapper.in-hell::before { content: ''; position: absolute; inset: 0; box-shadow: inset 0 0 80px rgba(255,0,0,0.9); z-index: 15; pointer-events: none; transition: box-shadow 0.5s; mix-blend-mode: multiply; background: rgba(100,0,0,0.4); }
+    @keyframes hellStripeScroll { 0% { background-position: 0 0; } 100% { background-position: 28px 28px; } }
+
+    #tower-area { position: absolute; inset: 0; z-index: 1; overflow-y: auto; overflow-x: hidden; scrollbar-width: none; -webkit-overflow-scrolling: touch;}
+    #tower-content { position: relative; width: 100%; padding-top: 50vh; padding-bottom: 50vh; z-index: 2; }
+    
+    .tower-floor { height: clamp(45px, 8vh, 60px); display: flex; flex-direction: row; align-items: center; justify-content: space-between; padding: 0 10px; border-bottom: 1px dashed rgba(255,255,255,0.2); position: relative; color: rgba(255,255,255,0.6); transition: background 0.3s, transform 0.3s; text-shadow: 1px 1px 2px black;}
+    .tower-floor .floor-name { font-size: clamp(0.8rem, 2.5vw, 1.2rem); font-weight: bold; text-align: left; }
+    .tower-floor .floor-reward { font-size: clamp(0.7rem, 2vw, 0.9rem); font-family: monospace; text-align: right; }
+    
+    .tower-floor.heaven-zone { background: linear-gradient(to bottom, rgba(255,215,0,0.1), transparent); } 
+    .tower-floor.hell-zone { background: linear-gradient(to top, rgba(230,0,18,0.2), transparent); border-bottom: 2px dashed rgba(230,0,18,0.5); }
+    .tower-floor.hell-zone .floor-name { color: #ff6b6b; }
+    
+    .tower-floor.active { background: rgba(0, 0, 0, 0.8); border-top: 2px solid var(--p5-gold); border-bottom: 2px solid var(--p5-gold); transform: scale(1.08); z-index: 2; box-shadow: 0 0 20px rgba(255, 215, 0, 0.6), inset 0 0 15px rgba(255, 215, 0, 0.2); text-shadow: none;}
+    .tower-floor.active .floor-name, .tower-floor.active .floor-reward { color: var(--p5-gold) !important; text-shadow: 2px 2px 0 #000 !important; font-weight: bold; }
+    
+    #player-token { position: absolute; left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; justify-content: center; filter: drop-shadow(0 0 5px white); z-index: 5; }
+    .p-pet { position: absolute; top: -25px; font-size: clamp(0.8rem, 2vw, 1.2rem); animation: floatPet 2s infinite alternate ease-in-out; }
+    .p-avatar-container { display: flex; align-items: center; justify-content: center; gap: 2px; position: relative; }
+    .p-avatar { font-size: clamp(1.2rem, 3.5vw, 1.8rem); line-height: 1; z-index: 2; } 
+    .p-wing { font-size: clamp(0.9rem, 2.5vw, 1.4rem); line-height: 1; display: none; }
+    .p-chain { position: absolute; bottom: -20px; font-size: clamp(1rem, 2.5vw, 1.5rem); line-height: 1; display: none; }
+    
+    #player-token.show-wings .p-wing { display: inline-block; }
+    #player-token.show-chains .p-chain { display: inline-block; }
+    
+    .anim-wing-l { transform-origin: right center; animation: flap-l 0.3s infinite alternate; }
+    .anim-wing-r { transform-origin: left center; animation: flap-r 0.3s infinite alternate; }
+    .anim-chain { transform-origin: top center; animation: swing 1s infinite alternate ease-in-out; }
+    
+    @keyframes flap-l { 0% { transform: scaleX(1) rotate(-10deg); } 100% { transform: scaleX(0.2) rotate(10deg); } }
+    @keyframes flap-r { 0% { transform: scaleX(-1) rotate(-10deg); } 100% { transform: scaleX(-0.2) rotate(10deg); } }
+    @keyframes floatPet { 0% { transform: translateY(5px) rotate(-5deg); } 100% { transform: translateY(-5px) rotate(5deg); } }
+    @keyframes swing { 0% { transform: rotate(-15deg); } 100% { transform: rotate(15deg); } }
+
+    @keyframes animJump { 0% { transform: translateX(-50%) translateY(0); } 50% { transform: translateX(-50%) translateY(-30px); } 100% { transform: translateX(-50%) translateY(0); } }
+    @keyframes animFall { 0% { transform: translateX(-50%) translateY(0) rotate(0deg); } 100% { transform: translateX(-50%) translateY(40px) rotate(360deg); } }
+    .anim-jump { animation: animJump 0.4s ease-out; } .anim-fall { animation: animFall 0.6s ease-in; }
+
+    /* =========================================
+       5. 商店 UI
+       ========================================= */
+    #shop-overlay { position: absolute; inset: 0; background: rgba(0,0,0,0.95); z-index: 250; display: none; flex-direction: column; padding: 20px; }
+    .shop-header { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid var(--p5-red); padding-bottom: 10px; margin-bottom: 10px; flex-shrink: 0;}
+    .shop-title { font-size: clamp(1.5rem, 5vw, 2.5rem); color: var(--p5-red); font-style: italic; text-shadow: 2px 2px 0 black; }
+    
+    .shop-tabs { display: flex; overflow-x: auto; gap: 5px; padding-bottom: 10px; margin-bottom: 10px; border-bottom: 1px solid #444; scrollbar-width: none; -webkit-overflow-scrolling: touch; flex-shrink: 0;}
+    .shop-tabs::-webkit-scrollbar { display: none; }
+    .shop-tab { background: #222; color: #aaa; border: 1px solid #444; padding: 8px 12px; border-radius: 4px; cursor: pointer; white-space: nowrap; font-size: clamp(0.9rem, 2.5vw, 1rem); font-weight: bold; transition: all 0.2s;}
+    .shop-tab.active { background: var(--p5-red); color: white; border-color: var(--p5-red); }
+    
+    .shop-content { display: flex; flex-direction: column; gap: 15px; overflow-y: auto; padding-bottom: 20px; flex: 1; -webkit-overflow-scrolling: touch; }
+    .shop-items { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; }
+    .shop-item { background: #1a1a1a; border: 2px solid #444; padding: 10px; border-radius: 8px; display: flex; align-items: center; justify-content: space-between; transition: all 0.2s; cursor: pointer; }
+    .shop-item:hover { filter: brightness(1.2); } .shop-item:active { transform: scale(0.98); }
+    .shop-item.owned { border-color: var(--p5-blue); box-shadow: inset 0 0 10px rgba(0,225,255,0.2); }
+    .shop-item.equipped { border-color: var(--p5-gold); box-shadow: inset 0 0 15px rgba(255,215,0,0.3); background: #2a2a00; }
+    .shop-item.locked { opacity: 0.5; filter: grayscale(1); border-style: dashed; pointer-events: none;}
+    .preview-box { width: 45px; height: 45px; border: 2px solid #000; border-radius: 4px; display: flex; justify-content: center; align-items: center; font-size: 1.5rem; position: relative; overflow: hidden; background: #000; flex-shrink: 0; margin-right: 10px; }
+    .item-info { flex: 1; display: flex; flex-direction: column; } .item-name { font-size: 1.1rem; font-weight: bold; } .item-cost { color: var(--p5-gold); font-size: 0.9rem; }
+
+    /* =========================================
+       預告信 UI
+       ========================================= */
+    #rules-scene { justify-content: center; align-items: center; background: rgba(0,0,0,0.9); padding: 20px; z-index: 400; }
+    .letter-box { background: var(--p5-white); color: var(--p5-black); width: 100%; max-width: 600px; max-height: 85vh; display: flex; flex-direction: column; overflow: hidden; font-family: "Courier New", monospace; font-weight: bold; clip-path: polygon(2% 0, 100% 2%, 98% 100%, 0 98%); border-left: 10px solid var(--p5-red); transform: scale(0.9); opacity: 0; transition: all 0.3s; box-shadow: 10px 10px 0 rgba(0,0,0,0.5); }
+    #rules-scene.active .letter-box { transform: scale(1); opacity: 1; }
+    .letter-content { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: clamp(15px, 4vw, 25px); -webkit-overflow-scrolling: touch; }
+    .manual-section { background: #f0f0f0; border: 2px solid var(--p5-black); padding: 15px; margin-bottom: 20px; box-shadow: 5px 5px 0 rgba(0,0,0,0.1); }
+    .manual-section h3 { background: var(--p5-red); color: var(--p5-white); display: inline-block; padding: 5px 15px; margin: -25px 0 10px -15px; font-size: clamp(1.1rem, 3vw, 1.4rem); font-style: italic; clip-path: polygon(0 0, 100% 0, 95% 100%, 0% 100%); box-shadow: 2px 2px 0 var(--p5-black); }
+    .manual-section p, .manual-section ul { font-size: clamp(0.9rem, 2.5vw, 1rem); line-height: 1.6; margin-bottom: 10px; } .manual-section ul { padding-left: 20px; }
+    .letter-footer { flex-shrink: 0; padding: 15px; border-top: 2px dashed #ccc; background: rgba(0,0,0,0.05); text-align: right; }
+
+    /* =========================================
+       動畫 Keyframes
+       ========================================= */
+    #splash-scene { background: var(--p5-black); z-index: 500; justify-content: center; align-items: center; }
+    .spotlight { position: absolute; inset: 0; pointer-events: none; opacity: 0; background: radial-gradient(circle at 50% 50%, rgba(255,255,255,0.8) 0%, rgba(0,0,0,0.95) 20%, var(--p5-black) 100%); }
+    .spotlight.on { opacity: 1; animation: fastSearchLight 0.5s ease-out forwards; }
+    .phantom-letter { width: clamp(200px, 60vw, 300px); height: clamp(120px, 35vw, 160px); background: #eee; border: 3px solid var(--p5-red); position: absolute; display: flex; justify-content: center; align-items: center; color: var(--p5-red); font-size: clamp(2rem, 6vw, 3rem); font-style: italic; font-weight: bold; box-shadow: 15px 15px 0 rgba(0,0,0,0.8); clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%); transform: translate(100vw, -100vh) rotate(45deg) scale(0.1); opacity: 0; }
+    .phantom-letter::after { content: ''; position: absolute; width: 100%; height: 30px; background: var(--p5-red); transform: rotate(-15deg); top: 30%; left: 0; mix-blend-mode: multiply; }
+    .phantom-letter.shot { animation: letterSlam 0.6s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards; }
+    .phantom-letter.opened { transform: scale(15); opacity: 0; transition: all 0.3s ease-in; pointer-events: none; }
+
+    #fx-layer { position: fixed; inset: 0; pointer-events: none; z-index: 100; overflow: hidden; }
+    .cutin { position: absolute; inset: 0; background: var(--p5-red); display: flex; justify-content: center; align-items: center; font-size: clamp(2.5rem, 8vw, 4rem); font-style: italic; color: var(--p5-white); text-shadow: 4px 4px 0 var(--p5-black); clip-path: polygon(0 50%, 100% 50%, 100% 50%, 0 50%); text-align: center; padding: 20px; }
+    .cutin-heaven { background: linear-gradient(135deg, var(--p5-white) 0%, var(--p5-blue) 100%); color: var(--p5-gold); text-shadow: 0 0 20px white, 2px 2px 0 black; box-shadow: inset 0 0 50px white; }
+    .cutin-hell { background: #000; color: var(--p5-red); -webkit-text-stroke: 2px var(--p5-red); text-shadow: 5px 5px 0 black, -2px -2px 20px red; border-top: 10px solid red; border-bottom: 10px solid red; }
+
+    .shake { animation: shake 0.4s cubic-bezier(.36,.07,.19,.97) both; } .shake-heavy { animation: shakeHeavy 0.6s cubic-bezier(.36,.07,.19,.97) both; }
+    
+    @keyframes holoSweep { 100% { transform: rotate(45deg) translateY(100%); } } @keyframes popCard { 0% { transform: scale(0.5); } 100% { transform: scale(1); } }
+    @keyframes shatter { 0% { clip-path: polygon(0 0, 100% 0, 100% 100%, 0% 100%); opacity: 1; } 50% { clip-path: polygon(10% 20%, 90% 10%, 80% 90%, 20% 80%); transform: scale(1.1); filter: brightness(3); } 100% { clip-path: polygon(50% 50%, 50% 50%, 50% 50%, 50% 50%); opacity: 0; transform: scale(1.5); } }
+    @keyframes shake { 10%, 90% { transform: translate3d(-1px, 0, 0); } 20%, 80% { transform: translate3d(2px, 0, 0); } 30%, 50%, 70% { transform: translate3d(-4px, 0, 0); } 40%, 60% { transform: translate3d(4px, 0, 0); } }
+    @keyframes shakeHeavy { 0% { filter: invert(0); } 10%, 90% { transform: translate3d(-15px, 15px, 0) scale(1.05); filter: invert(1) hue-rotate(90deg); } 20%, 80% { transform: translate3d(20px, -20px, 0) scale(1.05); filter: invert(1); } 30%, 50%, 70% { transform: translate3d(-25px, 25px, 0) scale(1.05); filter: invert(1); } 40%, 60% { transform: translate3d(25px, -25px, 0) scale(1.05); filter: invert(1); } 100% { filter: invert(0); transform: translate3d(0, 0, 0) scale(1); } }
+    @keyframes pop { 0% { transform: scale(1); } 50% { transform: scale(1.5); } 100% { transform: scale(1); } }
+    @keyframes fastSearchLight { 0% { transform: scale(0); opacity: 0; } 50% { transform: scale(1.2); opacity: 1; } 100% { transform: scale(1); opacity: 1; } }
+    @keyframes letterSlam { 0% { transform: translate(100vw, -100vh) rotate(45deg) scale(0.1); opacity: 0; } 50% { transform: translate(0, 0) rotate(-5deg) scale(1.2); opacity: 1; } 100% { transform: translate(0, 0) rotate(-10deg) scale(1); opacity: 1; } }
+    @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0; } }
+    
+    #transition-layer { position: fixed; inset: 0; z-index: 300; display: none; pointer-events: none; }
+    .door-left, .door-right { position: absolute; width: 50%; height: 100%; background: #050505; border: 10px solid var(--p5-red); transition: transform 0.5s cubic-bezier(0.8, 0, 0.2, 1); }
+    .door-left { left: 0; transform: translateX(-100%); border-right-width: 5px; } .door-right { right: 0; transform: translateX(100%); border-left-width: 5px; }
+    .doors-closed .door-left { transform: translateX(0); } .doors-closed .door-right { transform: translateX(0); }
+    
+    .particle { position: absolute; font-size: 1.5rem; pointer-events: none; z-index: 150; }
+    .toast { position: absolute; right: -300px; top: 80px; background: var(--p5-black); border-left: 10px solid var(--p5-red); padding: 10px 20px; font-style: italic; z-index: 100; transition: transform 0.3s; white-space: nowrap; box-shadow: -5px 5px 0 var(--p5-red); }
+    .toast.show { transform: translateX(-320px); }
+
+    /* 瞇牌與結算 */
+    #squeeze-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.95); z-index: 200; display: none; justify-content: center; align-items: center; flex-direction: column; padding: 20px;}
+    .squeeze-text { color: var(--p5-white); font-size: clamp(1.2rem, 4vw, 1.5rem); font-style: italic; margin-bottom: 20px; text-shadow: 2px 2px var(--p5-red); text-align: center; }
+    #squeeze-card-container { width: clamp(150px, 40vw, 250px); aspect-ratio: 2/3; position: relative; }
+    .squeeze-card { width: 100%; height: 100%; background: var(--p5-red); border: 4px solid white; border-radius: 12px; position: absolute; transform-origin: center; display: flex; justify-content: center; align-items: center; font-size: clamp(3rem, 10vw, 6rem); box-shadow: inset 0 0 20px black; }
+    #squeeze-front { z-index: 2; background: repeating-linear-gradient(45deg, #e60012, #e60012 10px, #cc0010 10px, #cc0010 20px); }
+    #squeeze-back { z-index: 1; background: white; }
+    #squeeze-beam { position: absolute; left: 50%; top: -10%; bottom: -10%; width: 2px; background: white; box-shadow: 0 0 20px 10px var(--p5-blue); opacity: 0; pointer-events: none; z-index: 3; filter: blur(2px); transform: translateX(-50%); }
+    .squeeze-hint { margin-top: 30px; font-size: clamp(1rem, 3vw, 1.2rem); animation: blink 1s infinite; text-align: center; }
+
+    #tally-scene, #stats-scene { background: radial-gradient(circle, #222 0%, #000 100%); z-index: 200; justify-content: center; align-items: center; }
+    .tally-title { font-size: clamp(2.5rem, 8vw, 4rem); font-style: italic; text-shadow: 4px 4px 0 var(--p5-red); margin-bottom: 10px; }
+    .tally-number { font-size: clamp(3.5rem, 10vw, 5rem); color: var(--p5-gold); text-shadow: 0 0 20px rgba(255,215,0,0.5); font-family: monospace; margin-bottom: 30px; }
+    #stats-scene { padding: 20px; }
+    .stats-header { text-align: center; font-size: clamp(1.5rem, 5vw, 2rem); font-style: italic; color: var(--p5-red); margin-bottom: 10px; border-bottom: 2px solid white; padding-bottom: 10px; width: 100%; max-width: 400px;}
+    .stats-summary { display: flex; justify-content: space-around; width: 100%; max-width: 400px; font-size: clamp(1rem, 3vw, 1.2rem); margin-bottom: 10px; color: var(--p5-gold); }
+    .history-list { width: 100%; max-width: 400px; flex: 1; overflow-y: auto; margin-bottom: 20px; border: 1px solid #333; padding: 10px; background: #0a0a0a; -webkit-overflow-scrolling: touch;}
+    .history-item { display: flex; justify-content: space-between; align-items: center; padding: 10px; border-bottom: 1px dashed #333; font-size: clamp(0.9rem, 2.5vw, 1rem); }
+    .history-item:last-child { border-bottom: none; }
+</style>
+<!-- 動態寫入的 CSS 將放置於此 -->
+<style id="dynamic-shop-styles"></style>
+</head>
+<body>
+
+<div id="halftone-bg"></div>
+<div id="fever-border"></div>
+<div id="fever-avatar"></div>
+
+<div id="fever-fx-layer"></div>
+<div id="fx-layer"></div>
+<div id="transition-layer">
+    <div class="door-left"></div><div class="door-right"></div>
+</div>
+
+<!-- 1. 開場動畫 -->
+<div id="splash-scene" class="scene active">
+    <div class="spotlight" id="splash-spotlight"></div>
+    <div class="phantom-letter" id="phantom-letter">TAKE YOUR HEART</div>
+</div>
+
+<!-- 2. 預告信 (精美手冊版) -->
+<div id="rules-scene" class="scene">
+    <div class="letter-box" id="rules-box">
+        <div class="letter-content">
+            <h2 style="text-align: center; border-bottom: none; margin-bottom: 20px;">
+                <span style="background:var(--p5-black); color:var(--p5-white); padding: 5px 15px; clip-path: polygon(5% 0, 100% 0, 95% 100%, 0 100%); display:inline-block; font-size: 1.5rem;">預告信</span><br>
+                <span style="font-size: 2.2rem; text-shadow: 3px 3px 0 #ccc;">PHANTOM MANUAL</span>
+            </h2>
+            <p style="font-size: 1.1rem; text-align: center; margin-bottom: 20px;">致 渴望多巴胺的狂徒：<br>我已借走你的理智，現在，閱讀這份指南，來靈魂的試煉場奪回它吧。</p>
+            
+            <div class="manual-section">
+                <h3>📌 基本規則 (CORE RULES)</h3>
+                <p>你總共有 <strong>7 次翻牌機會</strong>。目標是在回合耗盡前，盡可能往高塔頂端攀爬。最終結算時，根據所在的樓層發放對應獎勵。</p>
+            </div>
+
+            <div class="manual-section">
+                <h3>🃏 命運卡牌 (DESTINY CARDS)</h3>
+                <ul>
+                    <li><strong>👼 天使 (Angel)：</strong> 步數 +1F。神聖的指引。</li>
+                    <li><strong>👿 惡魔 (Demon)：</strong> 步數 -1F。深淵的誘惑。</li>
+                    <li><strong>👹 大惡魔 (Archdemon)：</strong> 步數 -2F。遭遇重擊，但可獲得 <strong>500 點倖存點數</strong>。</li>
+                </ul>
+                <div style="background: var(--p5-dark); color: var(--p5-gold); padding: 10px; border-left: 4px solid var(--p5-gold); margin-top: 10px;">
+                    <strong>✨ 奇蹟與死神 (最後一抽專屬)：</strong><br>
+                    在最後一次翻牌且位於邊緣樓層(≥+2F 或 ≤-2F)時，有極低機率觸發無視原牌面的：<br>
+                    🌟 <strong>大天使 (+4F)</strong> 或 💀 <strong>死神 (-5F)</strong>。
+                </div>
+            </div>
+
+            <div class="manual-section">
+                <h3>🔥 狂熱模式 (FEVER MODE)</h3>
+                <p>連續翻出 <strong>3 張同陣營卡牌</strong> (天使系 / 惡魔系) 即可進入 FEVER。<br>
+                <span style="color:var(--p5-blue);">👼 天使狂熱：</span>淨化心靈的神聖領域。<br>
+                <span style="color:var(--p5-red);">👿 惡魔狂熱：</span>撕裂理智的深淵領域。<br>
+                <strong>【狂熱獎勵】</strong>維持連段期間，每次翻牌將狂送巨量點數：<code>Combo數 × 100 × 貪婪倍率</code>！</p>
+            </div>
+
+            <div class="manual-section">
+                <h3>🏢 樓層與彩票 (FLOOR REWARDS)</h3>
+                <p>每局結束時，根據最終停留的樓層發放 <i class="ui-icon ui-tkt"></i> 彩票：</p>
+                <ul style="column-count: 2; column-gap: 20px; list-style-type: none; padding-left: 0;">
+                    <li><strong>+7F 天堂：650 <i class="ui-icon ui-tkt"></i></strong></li>
+                    <li>+6F：500 <i class="ui-icon ui-tkt"></i></li>
+                    <li>+5F：350 <i class="ui-icon ui-tkt"></i></li>
+                    <li>+4F：200 <i class="ui-icon ui-tkt"></i></li>
+                    <li>0~+3F：50 <i class="ui-icon ui-tkt"></i></li>
+                    <li>-1~-4F：50 <i class="ui-icon ui-tkt"></i></li>
+                    <li>-5F：200 <i class="ui-icon ui-tkt"></i></li>
+                    <li>-6F：350 <i class="ui-icon ui-tkt"></i></li>
+                    <li>-7F：500 <i class="ui-icon ui-tkt"></i></li>
+                    <li>-8F：650 <i class="ui-icon ui-tkt"></i></li>
+                    <li><strong>-9F 地獄：1000 <i class="ui-icon ui-tkt"></i></strong></li>
+                </ul>
+            </div>
+
+            <div class="manual-section">
+                <h3>🛍️ 極致黑市 (BLACK MARKET)</h3>
+                <p><strong><i class="ui-icon ui-pts"></i> 點數 (Points)：</strong>每局自動發放 200 點。用於購買「🛒 商店」中**每次隨機生成的限定 CSS 外觀**。<br><br>
+                <strong><i class="ui-icon ui-tkt"></i> 彩票 (Tickets)：</strong>樓層結算獲得的高級貨幣。可用於購買「戰術道具」。</p>
+            </div>
+
+            <div class="manual-section">
+                <h3>⚔️ 戰術道具 (TACTICS)</h3>
+                <p>消耗 150 <i class="ui-icon ui-tkt"></i>，於出牌前點擊使用：<br>
+                <strong>👁️ 透視 (PEEK)：</strong> 點擊未翻開的卡牌可預知未來，不消耗回合。<br>
+                <strong>🔥 強化 (BOOST)：</strong> 下一張翻開的卡牌效果翻倍 (如：天使變 +2F)。</p>
+            </div>
+            
+            <div class="manual-section" style="margin-bottom: 0;">
+                <h3>💻 介面指南 (HUD GUIDE)</h3>
+                <p><strong>SYS_LOG：</strong> 畫面左上角的動態播報列，會即時提示危險樓層、聽牌狀態與連段獎勵。<br>
+                <strong>無死角驗牌：</strong> 7局結束後，動作列會收起，讓你看清剩餘未知的命運。</p>
+            </div>
+        </div>
+        <div class="letter-footer">
+            <button class="p5-btn" onclick="Game.startGame()">接受挑戰</button>
+        </div>
+    </div>
+</div>
+
+<!-- 商店 Overlay (黑市全分類 + 分頁切換) -->
+<div id="shop-overlay">
+    <div class="shop-header">
+        <div class="shop-title">BLACK MARKET</div>
+        <div style="font-size: clamp(1rem, 3vw, 1.2rem);"><span style="color:var(--p5-gold);"><i class="ui-icon ui-pts"></i> <span id="shop-points-display">0</span></span></div>
+        <button class="p5-btn small" onclick="Game.toggleShop()">關閉</button>
+    </div>
+    
+    <div class="shop-tabs">
+        <button class="shop-tab active" data-tab="cardFace" onclick="Game.setShopTab('cardFace')">🃏 卡面(6)</button>
+        <button class="shop-tab" data-tab="env" onclick="Game.setShopTab('env')">🏰 環境(6)</button>
+        <button class="shop-tab" data-tab="avatar" onclick="Game.setShopTab('avatar')">👤 角色(6)</button>
+        <button class="shop-tab" data-tab="pet" onclick="Game.setShopTab('pet')">🐾 寵物(6)</button>
+        <button class="shop-tab" data-tab="title" onclick="Game.setShopTab('title')">👑 稱號</button>
+    </div>
+    
+    <div class="shop-content" id="shop-items-container">
+        <!-- JS 動態生成 -->
+    </div>
+</div>
+
+<!-- 3. 遊戲主畫面 -->
+<div id="play-scene" class="scene">
+    <header id="hud">
+        <div class="stat-group">
+            <div id="title-display"></div>
+            <div class="stat"><i class="ui-icon ui-pts"></i> <span id="val-points">0</span></div>
+            <div class="stat"><i class="ui-icon ui-tkt"></i> <span id="val-tickets">0</span></div>
+        </div>
+        <button class="p5-btn small dark" onclick="Game.toggleShop()">🛒 商店</button>
+    </header>
+    
+    <!-- 💬 系統情報廣播欄 -->
+    <div id="sys-msg-bar">
+        <span class="msg-label">SYS_LOG</span>
+        <span id="sys-msg-text">系統連線中...</span>
+    </div>
+
+    <div id="game-board">
+        <!-- 💥 P5 風格 Combo 顯示 -->
+        <div id="combo-container">
+            <div class="combo-box">
+                <span class="combo-title">COMBO</span>
+                <span class="combo-count" id="val-combo">0</span>
+            </div>
+        </div>
+
+        <!-- 左側牌桌 (75%) -->
+        <div id="left-panel">
+            <div id="desk-layer" class="desk-default"></div>
+            <div id="card-area"></div>
+            
+            <div id="bottom-ui">
+                <!-- 道具操作列 -->
+                <div id="action-bar">
+                    <button class="p5-btn small" id="btn-peek" onclick="Game.useItem('PEEK')">👁️透視(150)</button>
+                    <button class="p5-btn small" id="btn-boost" onclick="Game.useItem('BOOST')">🔥強化(150)</button>
+                </div>
+                
+                <!-- 驗牌專用無死角按鈕列 (取代 action-bar 顯示) -->
+                <div id="verify-bar" style="display:none; justify-content:center;">
+                    <button class="p5-btn gold" onclick="Game.goToTally()" style="font-size: clamp(1.2rem, 3vw, 1.5rem); box-shadow: 0 0 15px rgba(255,215,0,0.8);">驗牌完畢</button>
+                </div>
+
+                <div id="history-bar">
+                    <div class="history-slot" id="slot-0"></div><div class="history-slot" id="slot-1"></div>
+                    <div class="history-slot" id="slot-2"></div><div class="history-slot" id="slot-3"></div>
+                    <div class="history-slot" id="slot-4"></div><div class="history-slot" id="slot-5"></div>
+                    <div class="history-slot" id="slot-6"></div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- 右側塔區 (25% 獨立環境背景) -->
+        <div id="tower-wrapper">
+            <div id="tower-bg-layer"></div>
+            <div id="tower-area">
+                <div id="tower-content"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 4. 結算與統計 -->
+<div id="tally-scene" class="scene">
+    <div class="tally-title" id="tally-title-text">ROUND CLEAR</div>
+    <div style="font-size: clamp(1rem, 3vw, 1.2rem); margin-bottom: 5px;">樓層獎勵結算</div>
+    <div class="tally-number"><i class="ui-icon ui-tkt" style="width:1.5em; height:1em;"></i> <span id="tally-tickets">0</span></div>
+    <div style="display: flex; gap: clamp(10px, 3vw, 20px);">
+        <button class="p5-btn" onclick="Game.startGame()">再來一局</button>
+        <button class="p5-btn dark" onclick="Game.goToStats()">離開統計</button>
+    </div>
+</div>
+
+<div id="stats-scene" class="scene">
+    <div class="stats-header">SESSION STATS</div>
+    <div class="stats-summary">
+        <div>總局數: <span id="stats-rounds">0</span></div>
+        <div>總彩票: <span id="stats-total-tickets" style="color:white;">0</span></div>
+    </div>
+    <div class="history-list" id="history-list"></div>
+    <div style="display: flex; justify-content: center; gap: clamp(10px, 3vw, 15px);">
+        <button class="p5-btn dark" onclick="Game.hardReset()">確定離開</button>
+        <button class="p5-btn" onclick="Game.startGame()">再拼一次</button>
+    </div>
+</div>
+
+<!-- 瞇牌 UI (此區域鎖死不能捲動) -->
+<div id="squeeze-overlay" style="touch-action: none;">
+    <div class="squeeze-text">最後關鍵，逆轉還是賺更多就看這張</div>
+    <div id="squeeze-card-container">
+        <div id="squeeze-beam"></div>
+        <div id="squeeze-back" class="squeeze-card"><span id="squeeze-content"></span></div>
+        <div id="squeeze-front" class="squeeze-card"></div>
+    </div>
+    <div class="squeeze-hint"><<< 左右滑動開牌 >>></div>
+</div>
+
+<script>
+// ============================================================================
+// 進階語意庫與特徵生成器 (Advanced Procedural Art Engine)
+// ============================================================================
+const DICT = {
+    ADJS: ["叛逆", "虛飾", "傲慢", "色慾", "暴食", "貪婪", "怠惰", "憤怒", "認知", "殿堂", "印象", "天鵝絨", "幻影", "深淵", "終焉", "星夜", "命運", "審判", "異星", "混沌", "虛無", "狂熱", "神聖", "墮落", "封印", "覺醒", "絕對", "支配", "崩壞", "次元", "量子", "真理"],
+    CF_NOUNS: ["印記", "烙印", "核心", "迷彩", "幻紋", "秘紋", "禁忌", "塔羅", "契約", "枷鎖", "面具", "聖杯", "魔眼", "王冠", "魔典", "雙子", "愚者", "宇宙", "世界", "星辰", "十字", "聖痕", "魔方", "結界"],
+    ENV_NOUNS: ["空間", "賭場", "迷宮", "古城", "監獄", "金字塔", "祭壇", "裂痕", "法庭", "矩陣", "群蝶", "迴廊", "深淵", "領域", "星海", "荒野", "齒輪", "網絡", "王座", "廢墟", "異界", "幻境", "星門", "黑洞"],
+    AVATAR_PRE: ["怪盜", "暗影", "魔術師", "女帝", "皇帝", "教皇", "戰車", "死神", "正義", "駭客", "霸者", "隱者", "星之", "月之", "太陽", "世界", "處刑人", "領航員", "先知", "破壞神", "救世主"],
+    AVATAR_SUF: ["J", "S", "P", "F", "Q", "N", "M", "C", "X", "Z", "α", "Ω", "Zero", "Neo", "V", "Prime", "Max", "EX"],
+    PET_PRE: ["引路", "吸血", "異星", "地獄", "無言", "守護", "夢魘", "星空", "幻影", "靈魂", "虛擬", "量子", "機甲", "元素", "混沌"],
+    PET_SUF: ["蝙蝠", "幽靈", "精靈", "生物", "黑貓", "靈體", "犬", "使魔", "幻獸", "投影", "烏鴉", "毒蠍", "妖狐", "魔像", "巨龍", "鳳凰", "史萊姆"],
+    COLORS: ['#e60012', '#00e1ff', '#ffd700', '#ff00ff', '#800080', '#00ff00', '#001a33', '#ff4500', '#ffffff', '#222222', '#ff1493', '#00fa9a', '#1e90ff', '#ff8c00', '#8b0000', '#00008b', '#4b0082', '#ff69b4', '#adff2f', '#00ced1'],
+    
+    // 擴充 Emoji 陣列以確保至少有 40 種獨特元素，避免無限迴圈
+    EMOJI_AVATARS: ['🃏','🧙‍♂️','🧛‍♂️','🥷','🦊','🏍️','👽','🪓','🎭','👁️‍🗨️','💀','🤖','🎃','👹','👺','👑','🎩','🥀','🤺','🦸', '🧑‍🎤', '🕵️', '🦹', '🧜', '🧝', '🧞', '🧟', '👼', '👼🏿', '🧟‍♂️', '🧛‍♀️', '🧜‍♂️', '🧚', '🧙‍♀️', '🧑‍🚀', '🧑‍🔬', '🥹', '💂', '🤴', '👸'],
+    EMOJI_PETS: ['🦇','👻','🧚‍♀️','👾','🐈‍⬛','😶‍🌫️','🐕‍🦺','🦉','🕷️','🐍','🐉','🦄','🦋','🐾','🔥','⚡','🧊','🧿', '🐺', '🦁', '🐅', '🦅', '🦖', '🦑', '🦂', '🦈', '🐊', '🦍', '🦧', '🦏', '🦛', '🐪', '🐫', '🐘', '🦣', '🐁', '🐀', '🐿️', '🦔', '🦥']
+};
+
+function randomPick(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
+
+// 獨有名稱生成器
+function getUniqueNames(count, pool1, pool2, format=1) {
+    let names = new Set();
+    while(names.size < count) {
+        let n1 = randomPick(pool1); let n2 = randomPick(pool2);
+        if(format===1) names.add(`${n1}之${n2}`);
+        else if(format===2) names.add(`『${n1}』${n2}`);
+        else names.add(`${n1}・${n2}`);
+    }
+    return Array.from(names);
+}
+function getUniqueCombined(count, pool1, pool2, sep="・") {
+    let names = new Set();
+    while(names.size < count) names.add(randomPick(pool1) + sep + randomPick(pool2));
+    return Array.from(names);
+}
+function shuffleArray(array) {
+    for (let i = array.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [array[i], array[j]] = [array[j], array[i]]; }
+    return array;
+}
+
+// --- 手工刻製的 8 大基礎幾何模板 (結合 CSS 變數可生出無限變化) ---
+const BASE_CF_TEMPLATES = [
+    { css: "background: repeating-linear-gradient(45deg, var(--c1), var(--c1) 15px, var(--c2) 15px, var(--c2) 30px) !important;", icon: "🎭" },
+    { css: "background: radial-gradient(circle, var(--c1) 2px, var(--c2) 3px) !important; background-size: 12px 12px !important;", icon: "🎩" },
+    { css: "background: conic-gradient(from 0deg, var(--c1), var(--c2), var(--c1)) !important; animation: holySpin 4s linear infinite;", icon: "👁️‍🗨️" },
+    { css: "background: repeating-linear-gradient(45deg, transparent, transparent 10px, var(--c1) 10px, var(--c1) 20px), repeating-linear-gradient(-45deg, transparent, transparent 10px, var(--c2) 10px, var(--c2) 20px) !important; background-color: var(--p5-black) !important;", icon: "🎲" },
+    { css: "background: repeating-radial-gradient(circle at 50% 50%, var(--c1), var(--c1) 10px, var(--c2) 10px, var(--c2) 20px) !important;", icon: "🌀" },
+    { css: "background: linear-gradient(135deg, var(--c1) 25%, transparent 25%) -25px 0, linear-gradient(225deg, var(--c2) 25%, transparent 25%) -25px 0, linear-gradient(315deg, var(--c1) 25%, transparent 25%), linear-gradient(45deg, var(--c2) 25%, transparent 25%) !important; background-size: 50px 50px !important; background-color: var(--p5-black) !important;", icon: "💠" },
+    { css: "background: repeating-linear-gradient(90deg, var(--c1), var(--c1) 2px, var(--c2) 2px, var(--c2) 6px, var(--p5-black) 6px, var(--p5-black) 10px) !important;", icon: "💻" },
+    { css: "background: linear-gradient(180deg, var(--c1), var(--c2)) !important; box-shadow: inset 0 0 20px var(--c1) !important;", icon: "🦋" }
+];
+
+const BASE_ENV_TEMPLATES = [
+    { css: "background: var(--p5-black);", pseudo: "content:''; position:absolute; inset:-50%; background-image: linear-gradient(var(--c1) 1px, transparent 1px), linear-gradient(90deg, var(--c1) 1px, transparent 1px); background-size: 40px 40px; transform: perspective(500px) rotateX(60deg); animation: cyberGrid 3s linear infinite;" },
+    { css: "background: linear-gradient(to bottom, var(--c1), var(--p5-black));", pseudo: "content:''; position:absolute; inset:0; background: repeating-linear-gradient(0deg, transparent, transparent 10px, var(--c2) 10px, var(--c2) 20px); animation: casinoScroll 5s linear infinite; opacity: 0.3;" },
+    { css: "background: var(--p5-black);", pseudo: "content:''; position:absolute; inset:0; background: repeating-radial-gradient(circle at 50% 100%, transparent, transparent 20px, var(--c1) 20px, var(--c1) 22px); animation: pulseMementos 2s infinite linear;" },
+    { css: "background: linear-gradient(to top, var(--c1) 0%, var(--p5-black) 100%); overflow: hidden;", pseudo: "content:''; position:absolute; width: 200%; height: 200%; bottom: -50%; left: -50%; background-image: radial-gradient(circle at 50% 50%, var(--c2) 2px, transparent 3px); background-size: 60px 60px; animation: magmaRise 3s linear infinite; opacity: 0.6; mix-blend-mode: screen;" },
+    { css: "background: linear-gradient(to bottom, var(--c1), var(--p5-black));", pseudo: "content:''; position:absolute; inset:0; background: radial-gradient(circle at 50% 50%, var(--c2) 0%, transparent 60%); animation: velvetBreathe 4s infinite alternate ease-in-out;" },
+    { css: "background: var(--c1);", pseudo: "content:''; position:absolute; inset:0; background: repeating-linear-gradient(45deg, var(--c2), transparent 100px); animation: fogMove 10s linear infinite; filter: blur(5px); mix-blend-mode: overlay;" },
+    { css: "background: radial-gradient(circle at center, var(--c1), var(--p5-black));", pseudo: "content:''; position:absolute; inset:0; background: repeating-conic-gradient(var(--c2) 0% 10%, transparent 10% 20%); mix-blend-mode: overlay; animation: holySpin 20s linear infinite;" },
+    { css: "background: var(--p5-black);", pseudo: "content:''; position:absolute; inset:0; background-image: radial-gradient(circle, var(--c1) 1px, transparent 2px); background-size: 40px 40px; animation: snowFall 3s linear infinite; opacity: 0.8;" }
+];
+
+// ============================================================================
+// 音效與視覺引擎 (Audio & VFX Engine)
+// ============================================================================
+const Audio = {
+    ctx: null, heartInt: null,
+    init() { if (!this.ctx) { this.ctx = new (window.AudioContext || window.webkitAudioContext)(); } if (this.ctx.state === 'suspended') { this.ctx.resume(); } },
+    playTone(freq, type, duration, vol=0.1) {
+        if(!this.ctx) return; const osc = this.ctx.createOscillator(); const gain = this.ctx.createGain();
+        osc.type = type; osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
+        gain.gain.setValueAtTime(vol, this.ctx.currentTime); gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + duration);
+        osc.connect(gain); gain.connect(this.ctx.destination); osc.start(); osc.stop(this.ctx.currentTime + duration);
+    },
+    squeezeOscs: [], squeezeGain: null,
+    startSqueezeAudio() {
+        if(!this.ctx) return; this.squeezeGain = this.ctx.createGain(); this.squeezeGain.gain.value = 0; this.squeezeGain.connect(this.ctx.destination);
+        this.squeezeOscs = [200, 400, 800].map(f => { let osc = this.ctx.createOscillator(); osc.type = 'sawtooth'; osc.frequency.value = f; osc.connect(this.squeezeGain); osc.start(); return { osc, baseF: f }; });
+    },
+    updateSqueezeAudio(intensity) {
+        if(!this.squeezeGain || !this.ctx) return; this.squeezeGain.gain.setTargetAtTime(intensity * 0.3, this.ctx.currentTime, 0.1);
+        this.squeezeOscs.forEach(o => o.osc.frequency.setTargetAtTime(o.baseF * (1 + intensity * 3), this.ctx.currentTime, 0.1));
+    },
+    stopSqueezeAudio() { if(this.squeezeGain && this.ctx) { this.squeezeGain.gain.setValueAtTime(0, this.ctx.currentTime); this.squeezeOscs.forEach(o => o.osc.stop()); this.squeezeOscs = []; } },
+    startHeartbeat() {
+        if(!this.ctx || this.heartInt) return;
+        this.heartInt = setInterval(() => { this.playTone(60, 'sine', 0.2, 0.5); setTimeout(() => this.playTone(55, 'sine', 0.4, 0.4), 250); }, 1000);
+    },
+    stopHeartbeat() { if(this.heartInt) { clearInterval(this.heartInt); this.heartInt = null; } },
+    sfx: {
+        flip: (combo = 0) => Audio.playTone(400 + combo*100, 'sine', 0.1, 0.2),
+        hit: () => { Audio.playTone(150, 'square', 0.2, 0.3); Audio.playTone(100, 'sawtooth', 0.3, 0.3); },
+        coin: () => Audio.playTone(1200, 'sine', 0.1, 0.1),
+        shatter: () => {
+            if(!Audio.ctx) return; const bufferSize = Audio.ctx.sampleRate * 0.5; const buffer = Audio.ctx.createBuffer(1, bufferSize, Audio.ctx.sampleRate);
+            const data = buffer.getChannelData(0); for(let i=0; i<bufferSize; i++) data[i] = Math.random() * 2 - 1;
+            const noise = Audio.ctx.createBufferSource(); noise.buffer = buffer; const filter = Audio.ctx.createBiquadFilter(); filter.type = 'highpass'; filter.frequency.value = 5000;
+            const gain = Audio.ctx.createGain(); gain.gain.setValueAtTime(0.5, Audio.ctx.currentTime); gain.gain.exponentialRampToValueAtTime(0.01, Audio.ctx.currentTime + 0.5);
+            noise.connect(filter); filter.connect(gain); gain.connect(Audio.ctx.destination); noise.start();
+        },
+        earRing: () => Audio.playTone(8000, 'sine', 1.5, 0.1),
+        slam: () => Audio.playTone(50, 'square', 0.5, 0.5),
+        heaven: () => Audio.playTone(800, 'sine', 2.0, 0.3),
+        hell: () => Audio.playTone(40, 'sawtooth', 2.0, 0.5),
+        fall: () => { 
+            if(!Audio.ctx) return; const osc = Audio.ctx.createOscillator(); const gain = Audio.ctx.createGain();
+            osc.type = 'triangle'; osc.frequency.setValueAtTime(300, Audio.ctx.currentTime); osc.frequency.exponentialRampToValueAtTime(40, Audio.ctx.currentTime + 0.6);
+            gain.gain.setValueAtTime(0.4, Audio.ctx.currentTime); gain.gain.exponentialRampToValueAtTime(0.01, Audio.ctx.currentTime + 0.6);
+            osc.connect(gain); gain.connect(Audio.ctx.destination); osc.start(); osc.stop(Audio.ctx.currentTime + 0.6);
+        },
+        tallyTick: () => Audio.playTone(1500, 'square', 0.05, 0.05),
+        buy: () => { Audio.playTone(800, 'sine', 0.1, 0.1); Audio.playTone(1200, 'sine', 0.2, 0.1); },
+        titleUnlock: () => { Audio.playTone(523.25, 'sine', 0.1, 0.2); setTimeout(() => Audio.playTone(659.25, 'sine', 0.1, 0.2), 100); setTimeout(() => Audio.playTone(783.99, 'sine', 0.4, 0.2), 200); },
+        shoutAngel: () => { Audio.playTone(800, 'sine', 0.8, 0.3); setTimeout(() => Audio.playTone(1000, 'sine', 0.6, 0.2), 100); setTimeout(() => Audio.playTone(1200, 'sine', 0.4, 0.1), 200); },
+        shoutDemon: () => { Audio.playTone(150, 'sawtooth', 0.8, 0.4); setTimeout(() => Audio.playTone(120, 'square', 0.6, 0.4), 100); setTimeout(() => Audio.playTone(80, 'sawtooth', 0.8, 0.5), 200); }
+    }
+};
+
+const VFX = {
+    feverInt: null,
+    async sleep(ms) { return new Promise(r => setTimeout(r, ms)); },
+    log(msg) {
+        const textEl = document.getElementById('sys-msg-text');
+        textEl.classList.remove('typewriter-anim');
+        void textEl.offsetWidth; 
+        textEl.textContent = msg;
+        textEl.classList.add('typewriter-anim');
+    },
+    async slashCutIn(text, duration = 800) {
+        Audio.sfx.slam(); const fxLayer = document.getElementById('fx-layer');
+        const el = document.createElement('div'); el.className = 'cutin'; el.textContent = text; fxLayer.appendChild(el);
+        el.animate([ { clipPath: 'polygon(0 50%, 100% 50%, 100% 50%, 0 50%)' }, { clipPath: 'polygon(0 20%, 100% 0, 100% 80%, 0 100%)', offset: 0.1 }, { clipPath: 'polygon(0 20%, 100% 0, 100% 80%, 0 100%)', offset: 0.9 }, { clipPath: 'polygon(100% 0, 100% 0, 100% 100%, 100% 100%)' } ], { duration: duration, easing: 'cubic-bezier(0.8, 0, 0.2, 1)' });
+        document.body.classList.add('shake'); await this.sleep(duration); document.body.classList.remove('shake'); el.remove();
+    },
+    async feverCutIn(type) {
+        Audio.sfx.slam(); Audio.sfx.earRing(); 
+        if(type === 'angel') Audio.sfx.shoutAngel(); else Audio.sfx.shoutDemon();
+        const fxLayer = document.getElementById('fx-layer');
+        const el = document.createElement('div'); 
+        if(type === 'angel') { el.className = 'cutin cutin-heaven'; el.textContent = 'HEAVEN FEVER!!'; } 
+        else { el.className = 'cutin cutin-hell'; el.textContent = 'HELL FEVER!!'; }
+        fxLayer.appendChild(el);
+        el.animate([ { clipPath: 'polygon(0 50%, 100% 50%, 100% 50%, 0 50%)', transform: 'scale(1.2)' }, { clipPath: 'polygon(0 10%, 100% 0, 100% 90%, 0 100%)', transform: 'scale(1)', offset: 0.1 }, { clipPath: 'polygon(0 10%, 100% 0, 100% 90%, 0 100%)', transform: 'scale(1)', offset: 0.9 }, { clipPath: 'polygon(100% 0, 100% 0, 100% 100%, 100% 100%)', transform: 'scale(1.5)' } ], { duration: 1200, easing: 'cubic-bezier(0.8, 0, 0.2, 1)' });
+        document.body.classList.add('shake-heavy'); await this.sleep(1200); document.body.classList.remove('shake-heavy'); el.remove();
+    },
+    spawnParticles(x, y, emoji, count = 10, targetId = null) {
+        const layer = document.getElementById('fx-layer'); const targetRect = targetId ? document.getElementById(targetId).getBoundingClientRect() : null;
+        for(let i=0; i<count; i++) {
+            const p = document.createElement('div'); p.className = 'particle'; p.innerHTML = emoji; p.style.left = `${x}px`; p.style.top = `${y}px`; layer.appendChild(p);
+            const angle = Math.random() * Math.PI * 2, force = Math.random() * 150 + 50;
+            const midX = x + Math.cos(angle) * force, midY = y + Math.sin(angle) * force - 100;
+            let endX = midX, endY = midY + 200;
+            if(targetRect) { endX = targetRect.left + targetRect.width/2; endY = targetRect.top + targetRect.height/2; }
+            const anim = p.animate([ { transform: 'translate(0,0) scale(0.5)' }, { transform: `translate(${midX-x}px, ${midY-y}px) scale(1.5)`, offset: 0.4, easing: 'ease-in' }, { transform: `translate(${endX-x}px, ${endY-y}px) scale(1)` } ], { duration: 800 + Math.random()*400, easing: 'ease-out' });
+            anim.onfinish = () => { p.remove(); if(targetRect) Audio.sfx.coin(); };
+        }
+    },
+    showToast(text, isTitle = false) {
+        const t = document.createElement('div'); t.className = 'toast'; 
+        if(isTitle) { t.innerHTML = `<span style="color:var(--p5-gold);">👑 稱號解鎖</span><br>${text}`; } else { t.textContent = text; }
+        document.body.appendChild(t);
+        requestAnimationFrame(() => { t.classList.add('show'); setTimeout(() => { t.classList.remove('show'); setTimeout(() => t.remove(), 300); }, 2000); });
+    },
+    startFeverAnomalies(type) {
+        if(this.feverInt) clearInterval(this.feverInt); const layer = document.getElementById('fever-fx-layer');
+        this.feverInt = setInterval(() => {
+            const p = document.createElement('div');
+            if(type === 'angel') { p.className = 'feather'; p.style.left = `${Math.random()*100}vw`; p.style.top = '-30px'; p.style.transform = `scale(${Math.random() + 0.5})`; }
+            else { p.className = 'ember'; p.style.left = `${Math.random()*100}vw`; p.style.bottom = '-10px'; p.style.transform = `scale(${Math.random() + 0.5})`; }
+            layer.appendChild(p); setTimeout(() => p.remove(), 2000);
+        }, 50);
+    },
+    stopFeverAnomalies() { if(this.feverInt) { clearInterval(this.feverInt); this.feverInt = null; } }
+};
+
+const Game = {
+    state: 'SPLASH', floors: [7, 6, 5, 4, 3, 2, 1, 0, -1, -2, -3, -4, -5, -6, -7, -8, -9],
+    currentFloor: 0, drawsLeft: 7, cards: [], lastType: null, combo: 0, fever: false,
+    stats: { points: 0, tickets: 0, multiplier: 1.0 }, history: [], currentRoundResult: '', currentRoundTickets: 0,
+    activeItem: null, boostNext: false,
+    records: { totalRounds: 0, heavenCount: 0, hellCount: 0, ticketsSpent: 0, maxPoints: 0, feverCount: 0, miracleCount: 0, deathCount: 0 },
+    
+    titles: [
+        { id: 't1', name: '新手上路', desc: '完成 1 局遊戲', req: r => r.totalRounds >= 1, unlocked: false },
+        { id: 't2', name: '漸入佳境', desc: '完成 10 局遊戲', req: r => r.totalRounds >= 10, unlocked: false },
+        { id: 't3', name: '無盡輪迴', desc: '完成 50 局遊戲', req: r => r.totalRounds >= 50, unlocked: false },
+        { id: 't4', name: '初見天堂', desc: '抵達天堂 1 次', req: r => r.heavenCount >= 1, unlocked: false },
+        { id: 't5', name: '天堂常客', desc: '抵達天堂 5 次', req: r => r.heavenCount >= 5, unlocked: false },
+        { id: 't6', name: '神選之子', desc: '抵達天堂 10 次', req: r => r.heavenCount >= 10, unlocked: false },
+        { id: 't7', name: '初嘗敗果', desc: '墜入地獄 1 次', req: r => r.hellCount >= 1, unlocked: false },
+        { id: 't8', name: '地獄亡魂', desc: '墜入地獄 5 次', req: r => r.hellCount >= 5, unlocked: false },
+        { id: 't9', name: '深淵主宰', desc: '墜入地獄 10 次', req: r => r.hellCount >= 10, unlocked: false },
+        { id: 't10', name: '揮金如土', desc: '花費 1,000 彩票', req: r => r.ticketsSpent >= 1000, unlocked: false },
+        { id: 't11', name: '敗家大戶', desc: '花費 5,000 彩票', req: r => r.ticketsSpent >= 5000, unlocked: false },
+        { id: 't12', name: '賭徒本色', desc: '花費 10,000 彩票', req: r => r.ticketsSpent >= 10000, unlocked: false },
+        { id: 't13', name: '小有積蓄', desc: '單局持有點數達 3,000', req: r => r.maxPoints >= 3000, unlocked: false },
+        { id: 't14', name: '萬能大亨', desc: '單局持有點數達 10,000', req: r => r.maxPoints >= 10000, unlocked: false },
+        { id: 't15', name: '富可敵國', desc: '單局持有點數達 30,000', req: r => r.maxPoints >= 30000, unlocked: false },
+        { id: 't16', name: '初燃狂熱', desc: '觸發 FEVER 1 次', req: r => r.feverCount >= 1, unlocked: false },
+        { id: 't17', name: '狂熱信徒', desc: '觸發 FEVER 5 次', req: r => r.feverCount >= 5, unlocked: false },
+        { id: 't18', name: '多巴胺成癮', desc: '觸發 FEVER 20 次', req: r => r.feverCount >= 20, unlocked: false },
+        { id: 't19', name: '奇蹟見證者', desc: '觸發 🌟奇蹟 1 次', req: r => r.miracleCount >= 1, unlocked: false },
+        { id: 't20', name: '直面死神', desc: '遇見 💀死神 1 次', req: r => r.deathCount >= 1, unlocked: false },
+    ],
+
+    equipped: { cardFace: null, env: null, avatar: null, pet: null, title: null },
+    shopItems: [],
+    currentShopTab: 'cardFace',
+
+    // 🎲 神級 CSS 動態生成引擎 (修復版: 各區 6 款)
+    initShop() {
+        this.shopItems = [];
+        let styles = "";
+        
+        styles += `@keyframes cyberGrid { 0% { transform: perspective(500px) rotateX(60deg) translateY(0); } 100% { transform: perspective(500px) rotateX(60deg) translateY(30px); } }\n`;
+        styles += `@keyframes casinoScroll { 0% { background-position: 0 0; } 100% { background-position: 0 100px; } }\n`;
+        styles += `@keyframes pulseMementos { 0% { transform: scale(1); opacity:0.3; } 100% { transform: scale(1.2); opacity:1; } }\n`;
+        styles += `@keyframes magmaRise { 0% { transform: translateY(0); } 100% { transform: translateY(-60px); } }\n`;
+        styles += `@keyframes velvetBreathe { 0% { opacity:0.5; transform:scale(0.8); } 100% { opacity:1; transform:scale(1.2); } }\n`;
+        styles += `@keyframes fogMove { 0% { background-position: 0 0; } 100% { background-position: 200px 200px; } }\n`;
+        styles += `@keyframes holySpin { 100% { transform: rotate(360deg); } }\n`;
+        styles += `@keyframes snowFall { 0% { background-position: 0 0; } 100% { background-position: 40px 40px; } }\n`;
+
+        // 1. 6 款卡背 (Card Face)
+        let cfNames = getUniqueNames(6, DICT.ADJS, DICT.CF_NOUNS, 1);
+        for(let i=0; i<6; i++) {
+            let id = `cf_${i}`; let pat = BASE_CF_TEMPLATES[i % BASE_CF_TEMPLATES.length];
+            let c1 = randomPick(DICT.COLORS); let c2 = randomPick(DICT.COLORS.filter(c => c!==c1));
+            styles += `#card-area.cf-${id} .card { --c1: ${c1}; --c2: ${c2}; border-color: ${c1} !important; }\n`;
+            styles += `.cf-${id} .card { ${pat.css} }\n`;
+            styles += `.cf-${id} .card::before { content: '${pat.icon}' !important; color: ${c2}; opacity: 0.9; text-shadow: 0 0 5px ${c1};}\n`;
+            this.shopItems.push({ cat: 'cardFace', id: id, name: cfNames[i], cost: 500 + i*100, val: id, icon: pat.icon, c1: c1, c2: c2 });
+        }
+
+        // 2. 6 款環境 (Environment)
+        let envNames = getUniqueNames(6, DICT.ADJS, DICT.ENV_NOUNS, 1);
+        for(let i=0; i<6; i++) {
+            let id = `env_${i}`; let pat = BASE_ENV_TEMPLATES[i % BASE_ENV_TEMPLATES.length];
+            let c1 = randomPick(DICT.COLORS); let c2 = randomPick(DICT.COLORS.filter(c => c!==c1));
+            styles += `.${id} { --c1: ${c1}; --c2: ${c2}; ${pat.css} }\n`;
+            styles += `.${id}::after, .${id}::before { ${pat.pseudo} }\n`;
+            this.shopItems.push({ cat: 'env', id: id, name: envNames[i], cost: 1000 + i*200, css: id, c1: c1, c2: c2 }); // 加入 c1, c2 防止 undefined
+        }
+
+        // 3. 6 名角色 (Avatar)
+        let avNames = getUniqueCombined(6, DICT.AVATAR_PRE, DICT.AVATAR_SUF);
+        let shuffledAvatars = shuffleArray([...DICT.EMOJI_AVATARS]); 
+        for(let i=0; i<6; i++) {
+            let e = shuffledAvatars[i % shuffledAvatars.length];
+            this.shopItems.push({ cat: 'avatar', id: `a_${i}`, name: avNames[i], cost: 500 + i*100, val: e });
+        }
+
+        // 4. 6 隻寵物 (Pet)
+        let ptNames = getUniqueCombined(6, DICT.PET_PRE, DICT.PET_SUF, "");
+        let shuffledPets = shuffleArray([...DICT.EMOJI_PETS]); 
+        for(let i=0; i<6; i++) {
+            let e = shuffledPets[i % shuffledPets.length];
+            this.shopItems.push({ cat: 'pet', id: `p_${i}`, name: ptNames[i], cost: 800 + i*150, val: e });
+        }
+        
+        let styleTag = document.getElementById('dynamic-shop-styles');
+        if(!styleTag) { styleTag = document.createElement('style'); styleTag.id = 'dynamic-shop-styles'; document.head.appendChild(styleTag); }
+        styleTag.innerHTML = styles;
+    },
+
+    getEquipVal(cat, def) { const id = this.equipped[cat]; if(!id) return def; const item = this.shopItems.find(i => i.id === id); return item ? item.val : def; },
+    getEquipCss(cat, def) { const id = this.equipped[cat]; if(!id) return def; const item = this.shopItems.find(i => i.id === id); return item ? item.css : def; },
+
+    checkTitles() {
+        if(this.stats.points > this.records.maxPoints) this.records.maxPoints = this.stats.points;
+        this.titles.forEach(t => { if(!t.unlocked && t.req(this.records)) { t.unlocked = true; Audio.sfx.titleUnlock(); VFX.showToast(`[ ${t.name} ]`, true); } });
+    },
+
+    syncUIState(stateName) {
+        this.state = stateName; document.querySelectorAll('.scene').forEach(el => el.classList.remove('active'));
+        if(stateName === 'SPLASH') document.getElementById('splash-scene').classList.add('active');
+        if(stateName === 'RULES') document.getElementById('rules-scene').classList.add('active');
+        if(stateName === 'PLAYING' || stateName === 'VERIFY') document.getElementById('play-scene').classList.add('active');
+        if(stateName === 'TALLY') document.getElementById('tally-scene').classList.add('active');
+        if(stateName === 'STATS') document.getElementById('stats-scene').classList.add('active');
+    },
+
+    updateStatsHUD() {
+        document.getElementById('val-points').textContent = Math.floor(this.stats.points);
+        document.getElementById('val-tickets').textContent = Math.floor(this.stats.tickets);
+        
+        const comboEl = document.getElementById('combo-container'); document.getElementById('val-combo').textContent = this.combo;
+        if(this.combo >= 2) { comboEl.classList.remove('active'); void comboEl.offsetWidth; comboEl.classList.add('active'); } 
+        else { comboEl.classList.remove('active'); }
+
+        document.getElementById('shop-points-display').textContent = Math.floor(this.stats.points);
+        document.getElementById('btn-peek').className = `p5-btn small ${this.stats.tickets < 150 ? 'disabled' : ''} ${this.activeItem==='PEEK' ? 'gold' : ''}`;
+        document.getElementById('btn-boost').className = `p5-btn small ${this.stats.tickets < 150 ? 'disabled' : ''} ${this.activeItem==='BOOST' ? 'gold' : ''}`;
+        
+        const tDisp = document.getElementById('title-display');
+        if(this.equipped.title) { const t = this.titles.find(x => x.id === this.equipped.title); tDisp.textContent = `👑 ${t.name}`; tDisp.style.display = 'block'; }
+        else { tDisp.style.display = 'none'; }
+        this.checkTitles();
+    },
+
+    getFloorReward(f) {
+        if(f >= 0 && f <= 3) return 50; if(f === 4) return 200; if(f === 5) return 350; if(f === 6) return 500; if(f === 7) return 650;
+        if(f >= -4 && f <= -1) return 50; if(f === -5) return 200; if(f === -6) return 350; if(f === -7) return 500; if(f === -8) return 650; if(f === -9) return 1000;
+        return 0;
+    },
+
+    runSplashAnimation() {
+        document.getElementById('splash-spotlight').classList.add('on');
+        setTimeout(() => { document.getElementById('phantom-letter').classList.add('shot'); Audio.sfx.slam(); }, 500);
+        setTimeout(() => { Audio.sfx.flip(); document.getElementById('phantom-letter').classList.add('opened'); setTimeout(() => { this.syncUIState('RULES'); }, 300); }, 1500);
+    },
+
+    async startGame() {
+        Audio.init(); 
+        document.getElementById('action-bar').style.display = 'flex';
+        document.getElementById('verify-bar').style.display = 'none';
+        
+        this.records.totalRounds++; this.stats.points += 200;
+        this.currentFloor = 0; this.drawsLeft = 7; this.lastType = null; this.combo = 0; this.fever = false;
+        this.activeItem = null; this.boostNext = false; this.currentRoundResult = ''; this.currentRoundTickets = 0;
+        
+        this.clearAnomalies();
+        for(let i=0; i<7; i++) document.getElementById(`slot-${i}`).textContent = ''; 
+        
+        this.buildTower(); this.buildDeck(); this.updateStatsHUD(); this.syncUIState('PLAYING');
+        
+        VFX.log("🎲 爬塔開始！目標 +7F 天堂。");
+        await VFX.slashCutIn(`ROUND ${this.history.length + 1}`, 600);
+        this.moveToken(0, true);
+    },
+
+    clearAnomalies() {
+        document.body.classList.remove('fever-angel', 'fever-demon', 'suspense-mode');
+        VFX.stopFeverAnomalies(); Audio.stopHeartbeat();
+    },
+
+    buildTower() {
+        const tc = document.getElementById('tower-content'); tc.innerHTML = '';
+        this.floors.forEach(f => {
+            const el = document.createElement('div'); el.className = `tower-floor floor-${f}`;
+            if(f > 0) el.classList.add('heaven-zone'); if(f < 0) el.classList.add('hell-zone');
+            let nameHtml = f > 0 ? `+${f}F` : `${f}F`; if(f === 7) nameHtml = '👼<br>HEAVEN'; if(f === -9) nameHtml = '👿<br>ABYSS';
+            el.innerHTML = `<div class="floor-name">${nameHtml}</div><div class="floor-reward"><i class="ui-icon ui-tkt"></i>${this.getFloorReward(f)}</div>`; tc.appendChild(el);
+        });
+        
+        const token = document.createElement('div'); token.id = 'player-token';
+        token.innerHTML = `
+            <span id="p-pet" class="p-pet">${this.getEquipVal('pet', '')}</span>
+            <div class="p-avatar-container">
+                <span id="p-wing-left" class="p-wing anim-wing-l" style="display:none; transform: scaleX(-1);">🕊️</span>
+                <span id="p-avatar" class="p-avatar">${this.getEquipVal('avatar', '🚶')}</span>
+                <span id="p-wing-right" class="p-wing anim-wing-r" style="display:none;">🕊️</span>
+            </div>
+            <span id="p-chain" class="p-chain anim-chain" style="display:none;">⛓️</span>
+        `;
+        tc.appendChild(token);
+    },
+
+    moveToken(floor, smooth = true, isAngel = false, isDemon = false) {
+        this.currentFloor = floor; const targetFloorEl = document.querySelector(`.floor-${floor}`);
+        if(targetFloorEl) {
+            const pToken = document.getElementById('player-token');
+            pToken.classList.remove('anim-jump', 'anim-fall');
+            void pToken.offsetWidth;
+            if (isAngel) { pToken.classList.add('anim-jump'); }
+            else if (isDemon) { pToken.classList.add('anim-fall'); Audio.sfx.fall(); }
+
+            targetFloorEl.appendChild(pToken); 
+            document.querySelectorAll('.tower-floor').forEach(e => e.classList.remove('active')); targetFloorEl.classList.add('active');
+            
+            const wingL = document.getElementById('p-wing-left'); const wingR = document.getElementById('p-wing-right'); const chain = document.getElementById('p-chain');
+            if(floor > 0) { wingL.style.display = 'inline-block'; wingR.style.display = 'inline-block'; chain.style.display = 'none'; } 
+            else if(floor < 0) { wingL.style.display = 'none'; wingR.style.display = 'none'; chain.style.display = 'inline-block'; } 
+            else { wingL.style.display = 'none'; wingR.style.display = 'none'; chain.style.display = 'none'; }
+            
+            const towerWrapper = document.getElementById('tower-wrapper');
+            if(floor < 0) { towerWrapper.classList.add('in-hell'); } else { towerWrapper.classList.remove('in-hell'); }
+
+            const towerArea = document.getElementById('tower-area'); const targetY = targetFloorEl.offsetTop, targetH = targetFloorEl.offsetHeight, containerH = towerArea.offsetHeight;
+            towerArea.scrollTop = targetY - (containerH / 2) + (targetH / 2);
+        }
+    },
+
+    buildDeck() {
+        const ca = document.getElementById('card-area'); Array.from(ca.children).forEach(child => child.remove());
+        let deck = Array(11).fill({t:'angel',v:1,e:'👼'}).concat(Array(7).fill({t:'demon',v:-1,e:'👿'})).concat(Array(2).fill({t:'archdemon',v:-2,e:'👹'}));
+        deck.sort(() => Math.random() - 0.5); this.cards = deck.slice(0, 16);
+        this.cards.forEach((card, i) => {
+            const el = document.createElement('div'); el.className = 'card'; el.dataset.idx = i; el.onclick = () => this.handleCardClick(el, card);
+            const content = document.createElement('div'); content.className = 'content'; content.textContent = card.e; el.appendChild(content); ca.appendChild(el);
+        });
+    },
+
+    useItem(type) {
+        if(this.stats.tickets < 150 || this.state !== 'PLAYING') return;
+        if(this.activeItem === type) { 
+            this.activeItem = null; this.boostNext = false; 
+            VFX.log("❌ 取消道具");
+        } else { 
+            this.activeItem = type; 
+            if(type === 'BOOST') { this.boostNext = true; VFX.log("🔥 強化！下張卡步數 x2"); }
+            if(type === 'PEEK') { VFX.log("👁️ 透視！點擊未翻開的卡"); }
+        }
+        this.updateStatsHUD();
+    },
+
+    async handleCardClick(el, card) {
+        if(this.state !== 'PLAYING' || el.classList.contains('revealed')) return;
+        if(this.activeItem === 'PEEK') {
+            this.stats.tickets -= 150; this.records.ticketsSpent += 150; this.activeItem = null; this.updateStatsHUD();
+            el.classList.add('flipping'); await VFX.sleep(200); Audio.sfx.flip(); el.classList.remove('flipping'); el.classList.add('revealed', 'peeked'); el.querySelector('.content').textContent = card.e;
+            VFX.log("👁️ 透視完成。");
+            await VFX.sleep(1500); el.classList.add('flipping'); await VFX.sleep(200); Audio.sfx.flip(); el.classList.remove('flipping', 'revealed', 'peeked'); el.querySelector('.content').textContent = '';
+            return;
+        }
+        if(this.drawsLeft === 1) { 
+            VFX.log("⚠️ 最後一抽！決定命運的時刻！");
+            this.startSqueeze(el, card); return; 
+        }
+        await this.resolveCard(el, card);
+    },
+
+    async resolveCard(el, card) {
+        this.state = 'ANIMATING'; let moveValue = card.v;
+        this.clearAnomalies(); 
+        
+        if(this.boostNext) { 
+            this.stats.tickets -= 150; this.records.ticketsSpent += 150; moveValue *= 2; this.boostNext = false; this.activeItem = null; this.updateStatsHUD(); 
+            VFX.slashCutIn("BOOST!", 500); await VFX.sleep(500); 
+        }
+
+        const rect = el.getBoundingClientRect();
+        let isFakeOut = (card.t === 'demon' && Math.random() < 0.005);
+        if(this.drawsLeft === 1 && Math.abs(this.currentFloor) >= 2 && Math.random() < 0.01) {
+             isFakeOut = false; 
+             if(Math.random() > 0.5) { card = {t:'miracle', v:4, e:'🌟'}; moveValue = 4; this.records.miracleCount++; VFX.slashCutIn("MIRACLE!", 800); await VFX.sleep(800); }
+             else { card = {t:'death', v:-5, e:'💀'}; moveValue = -5; this.records.deathCount++; VFX.slashCutIn("DEATH!", 800); await VFX.sleep(800); }
+        }
+
+        el.classList.add('flipping'); await VFX.sleep(200); Audio.sfx.flip(this.combo);
+        el.classList.remove('flipping'); el.classList.add('revealed'); el.querySelector('.content').textContent = card.e;
+        document.getElementById(`slot-${7-this.drawsLeft}`).textContent = card.e; this.drawsLeft--;
+
+        if(isFakeOut) {
+            VFX.log("✨ 碎玻璃反轉！惡魔變異為🌟大天使！");
+            el.classList.add('hit-stop'); Audio.sfx.earRing(); await VFX.sleep(400); Audio.sfx.shatter();
+            el.classList.remove('hit-stop'); el.classList.add('shattered'); 
+            await VFX.sleep(500); el.classList.remove('shattered'); 
+            card = {t:'angel', v:4, e:'🌟'}; moveValue = 4; 
+            el.querySelector('.content').textContent = card.e; el.classList.add('holo');
+            el.style.animation = 'pop 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275)'; setTimeout(() => el.style.animation = '', 400);
+            document.body.classList.add('shake-heavy'); await VFX.slashCutIn("FAKE OUT!", 500);
+        } else if(Math.abs(card.v) >= 2) { 
+            if(card.t === 'archdemon') VFX.log("💥 大惡魔！後退 2F，獲得 500 倖存點數！");
+            if(card.t === 'death') VFX.log("💀 死神降臨！強制墜落 5F！");
+            if(card.t === 'miracle') VFX.log("🌟 奇蹟發生！神聖力量拉升 4F！");
+            
+            el.classList.add('hit-stop'); Audio.sfx.earRing(); await VFX.sleep(400); el.classList.remove('hit-stop');
+            el.classList.add('holo'); document.body.classList.add('shake-heavy'); Audio.sfx.hit(); await VFX.sleep(500); 
+        }
+        document.body.classList.remove('shake-heavy');
+
+        let isAngelFaction = ['angel', 'miracle'].includes(card.t);
+        let isDemonFaction = ['demon', 'archdemon', 'death'].includes(card.t);
+
+        if (isAngelFaction) {
+            if (this.lastType === 'angel') { this.combo++; } else { this.combo = 1; this.fever = false; }
+            this.lastType = 'angel';
+        } else if (isDemonFaction) {
+            if (this.lastType === 'demon') { this.combo++; } else { this.combo = 1; this.fever = false; }
+            this.lastType = 'demon';
+        } else {
+            this.combo = 1; this.fever = false; this.lastType = null;
+        }
+
+        if (this.combo >= 3 && !this.fever) {
+            this.fever = true; this.records.feverCount++;
+            if (this.drawsLeft > 0) { await VFX.feverCutIn(this.lastType); }
+        } 
+        
+        if (this.fever && this.drawsLeft > 0) {
+            document.body.classList.add(`fever-${this.lastType}`); VFX.startFeverAnomalies(this.lastType);
+        }
+
+        if(this.fever) { 
+            const pts = 100 * this.combo * this.stats.multiplier; this.stats.points += pts; 
+            VFX.spawnParticles(rect.left + rect.width/2, rect.top, '<i class="ui-icon ui-pts"></i>', 5, 'val-points'); 
+        }
+
+        if(card.t === 'archdemon') { this.stats.points += 500; VFX.spawnParticles(rect.left + rect.width/2, rect.top, '<i class="ui-icon ui-pts"></i>', 10, 'val-points'); }
+
+        let nextFloor = Math.max(-9, Math.min(7, this.currentFloor + moveValue));
+        this.moveToken(nextFloor, true, isAngelFaction, isDemonFaction); 
+        this.updateStatsHUD(); 
+        
+        let tactMsg = "";
+        let isAngel = this.lastType === 'angel';
+        if (this.fever) {
+            let nextPts = 100 * (this.combo + 1) * this.stats.multiplier;
+            tactMsg = `🔥 ${isAngel?'天堂':'地獄'}FEVER！再1個${isAngel?'天使':'惡魔'}送 ${nextPts}✨`;
+        } else if (this.combo === 2) {
+            tactMsg = `⚡ 聽牌！再1個${isAngel?'天使':'惡魔'}觸發FEVER！`;
+        } else if (nextFloor >= 0 && nextFloor < 7) {
+            let targetF = nextFloor < 4 ? 4 : nextFloor + 1;
+            tactMsg = `📍 抵達+${nextFloor}F。差${targetF - nextFloor}樓拿 ${this.getFloorReward(targetF)}🎟️`;
+        } else if (nextFloor < 0 && nextFloor > -9) {
+            let targetF = nextFloor > -5 ? -5 : nextFloor - 1;
+            tactMsg = `📍 跌至${nextFloor}F。差${Math.abs(targetF - nextFloor)}樓拿 ${this.getFloorReward(targetF)}🎟️`;
+        }
+        
+        await VFX.sleep(500);
+
+        if(this.drawsLeft === 0 || nextFloor >= 7 || nextFloor <= -9) { 
+            this.triggerEnding(nextFloor); 
+        } 
+        else { 
+            if(this.drawsLeft === 1 && (nextFloor === 6 || nextFloor === -7)) { 
+                document.body.classList.add('suspense-mode'); Audio.startHeartbeat(); 
+                VFX.slashCutIn("DANGER!", 800); await VFX.sleep(500); 
+                VFX.log("⚠️ 危險！差一步上天堂或下地獄！");
+            } else if(tactMsg) {
+                VFX.log(tactMsg);
+            }
+            this.state = 'PLAYING'; 
+        }
+    },
+
+    startSqueeze(el, card) {
+        this.state = 'SQUEEZE';
+        const overlay = document.getElementById('squeeze-overlay'), front = document.getElementById('squeeze-front'), content = document.getElementById('squeeze-content'), beam = document.getElementById('squeeze-beam');
+        content.textContent = card.e; overlay.style.display = 'flex'; front.style.transform = `scaleX(1)`; beam.style.opacity = 0; Audio.startSqueezeAudio();
+        let startX = 0, currentScale = 1, triggered = false;
+        const onStart = (e) => { startX = e.touches ? e.touches[0].clientX : e.clientX; };
+        const onMove = (e) => {
+            if(!startX || triggered) return; const dist = Math.abs(startX - (e.touches ? e.touches[0].clientX : e.clientX));
+            if(dist > 0) {
+                currentScale = Math.max(0, 1 - (dist / 200)); front.style.transform = `scaleX(${currentScale})`;
+                let intensity = 1 - currentScale; beam.style.opacity = intensity; beam.style.width = `${intensity * 20}px`; Audio.updateSqueezeAudio(intensity);
+                if(currentScale < 0.1) { triggered = true; cleanup(); front.style.transform = `scaleX(0)`; beam.style.opacity = 1; beam.style.width = '100vw'; setTimeout(() => { overlay.style.display = 'none'; Audio.stopSqueezeAudio(); this.resolveCard(el, card); }, 500); }
+            }
+        };
+        const onEnd = () => { if(!triggered && currentScale > 0.1) { front.style.transform = `scaleX(1)`; beam.style.opacity = 0; Audio.updateSqueezeAudio(0); front.style.transition = 'transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275)'; setTimeout(() => front.style.transition = '', 300); } startX = 0; };
+        const cleanup = () => { overlay.removeEventListener('mousedown', onStart); window.removeEventListener('mousemove', onMove); window.removeEventListener('mouseup', onEnd); overlay.removeEventListener('touchstart', onStart); window.removeEventListener('touchmove', onMove); window.removeEventListener('touchend', onEnd); };
+        overlay.addEventListener('mousedown', onStart); window.addEventListener('mousemove', onMove); window.addEventListener('mouseup', onEnd); overlay.addEventListener('touchstart', onStart, {passive: true}); window.addEventListener('touchmove', onMove, {passive: true}); window.addEventListener('touchend', onEnd);
+    },
+
+    async triggerEnding(finalFloor) {
+        this.clearAnomalies();
+        this.state = 'GAMEOVER_TRANSITION'; const layer = document.getElementById('transition-layer'); layer.style.display = 'block';
+        this.currentRoundTickets = this.getFloorReward(finalFloor) * this.stats.multiplier;
+
+        if(finalFloor >= 7) { 
+            this.records.heavenCount++; VFX.log("登峰造極！你抵達了天堂！");
+            await VFX.slashCutIn("HEAVEN!", 1000); Audio.sfx.heaven(); await VFX.sleep(1000); this.currentRoundResult = 'HEAVEN'; 
+        }
+        else if (finalFloor <= -9) { 
+            this.records.hellCount++; VFX.log("萬劫不復...你墜入了無盡深淵。");
+            Audio.sfx.hell(); layer.classList.add('doors-closed'); document.body.classList.add('shake-heavy'); await VFX.sleep(1000); document.body.classList.remove('shake-heavy'); this.currentRoundResult = 'HELL'; 
+        }
+        else { 
+            VFX.log("回合結束。清點你在塔中的收穫...");
+            await VFX.sleep(500); this.currentRoundResult = 'TOWER'; 
+        }
+        layer.style.display = 'none'; layer.classList.remove('doors-closed'); this.revealAllCards();
+    },
+
+    async revealAllCards() {
+        this.state = 'VERIFY'; 
+        VFX.log("👁️ 驗牌階段。揭開剩餘的命運...");
+        
+        document.getElementById('action-bar').style.display = 'none';
+        document.getElementById('verify-bar').style.display = 'flex';
+        
+        const cardArea = document.getElementById('card-area');
+        cardArea.scrollTop = 0;
+        await VFX.sleep(300);
+        
+        const unrevealed = document.querySelectorAll('#card-area .card:not(.revealed)');
+        for(let el of unrevealed) { 
+            let idx = el.dataset.idx; if (idx === undefined) continue;
+            let card = this.cards[idx]; if (!card) continue;
+            el.classList.add('flipping'); await VFX.sleep(80); el.classList.remove('flipping'); el.classList.add('revealed', 'verified'); el.querySelector('.content').textContent = card.e; 
+        }
+    },
+
+    goToTally() {
+        this.syncUIState('TALLY'); this.history.push({ round: this.history.length + 1, result: this.currentRoundResult, tickets: this.currentRoundTickets, floor: this.currentFloor });
+        this.stats.tickets += this.currentRoundTickets; this.updateStatsHUD();
+        const titleEl = document.getElementById('tally-title-text'); titleEl.textContent = this.currentRoundResult; titleEl.style.color = this.currentRoundResult === 'HEAVEN' ? 'var(--p5-blue)' : (this.currentRoundResult === 'HELL' ? 'var(--p5-red)' : 'var(--p5-white)');
+        const ticketEl = document.getElementById('tally-tickets'); let endVal = this.currentRoundTickets; const startTime = performance.now(); const duration = 1500; let lastTick = 0;
+        const animate = (time) => { let progress = Math.min((time - startTime) / duration, 1); let currentVal = Math.floor(endVal * (1 - Math.pow(1 - progress, 3))); ticketEl.textContent = currentVal; if (currentVal > lastTick + 10) { Audio.sfx.tallyTick(); lastTick = currentVal; } if(progress < 1) { requestAnimationFrame(animate); } else { Audio.sfx.slam(); ticketEl.textContent = endVal; } }; requestAnimationFrame(animate);
+    },
+
+    goToStats() {
+        this.syncUIState('STATS'); document.getElementById('stats-rounds').textContent = this.history.length; document.getElementById('stats-total-tickets').textContent = Math.floor(this.stats.tickets);
+        const listEl = document.getElementById('history-list'); listEl.innerHTML = '';
+        this.history.forEach(h => { const item = document.createElement('div'); item.className = 'history-item'; let fStr = h.floor > 0 ? `+${h.floor}F` : `${h.floor}F`; item.innerHTML = `<span>Round ${h.round} (${fStr})</span><span class="res-${h.result}">${h.result}</span><span>+${Math.floor(h.tickets)} <i class="ui-icon ui-tkt" style="font-size:0.8em"></i></span>`; listEl.appendChild(item); });
+        listEl.scrollTop = listEl.scrollHeight;
+    },
+
+    hardReset() {
+        this.stats = { points: 0, tickets: 0, multiplier: 1.0 }; this.history = []; this.updateStatsHUD();
+        document.getElementById('splash-spotlight').classList.remove('on'); document.getElementById('phantom-letter').className = 'phantom-letter';
+        this.syncUIState('SPLASH'); setTimeout(() => { this.runSplashAnimation(); }, 100);
+    },
+
+    setShopTab(tabId) {
+        this.currentShopTab = tabId;
+        document.querySelectorAll('.shop-tab').forEach(el => el.classList.remove('active'));
+        document.querySelector(`.shop-tab[data-tab="${tabId}"]`).classList.add('active');
+        this.renderShop();
+    },
+
+    toggleShop() {
+        const shop = document.getElementById('shop-overlay');
+        if(shop.style.display === 'flex') { shop.style.display = 'none'; } else { shop.style.display = 'flex'; this.renderShop(); }
+    },
+    
+    renderShop() {
+        const container = document.getElementById('shop-items-container'); container.innerHTML = '';
+        document.getElementById('shop-points-display').textContent = Math.floor(this.stats.points);
+        
+        if (this.currentShopTab === 'title') {
+            const titleGrid = document.createElement('div'); titleGrid.className = 'shop-items'; container.appendChild(titleGrid);
+            this.titles.forEach(t => {
+                const isEquipped = (this.equipped.title === t.id); const el = document.createElement('div'); el.className = `shop-item ${t.unlocked ? 'owned' : 'locked'} ${isEquipped ? 'equipped' : ''}`;
+                if(t.unlocked) el.onclick = () => Game.equipTitle(t.id);
+                let statusText = '';
+                if(t.unlocked) { statusText = isEquipped ? `<span class="item-cost" style="color:var(--p5-white);">[已裝備]</span>` : `<span class="item-cost" style="color:#aaa;">[已擁有]</span>`; } 
+                else { statusText = `<span style="font-size:0.8rem; color:#888;">🔒未解鎖</span>`; }
+                el.innerHTML = `<div class="item-info"><span class="item-name">${t.unlocked ? t.name : '???'}</span><span class="item-desc">${t.desc}</span></div>${statusText}`; titleGrid.appendChild(el);
+            });
+        } else {
+            const itemsInCat = this.shopItems.filter(i => i.cat === this.currentShopTab);
+            const grid = document.createElement('div'); grid.className = 'shop-items'; container.appendChild(grid);
+            itemsInCat.forEach(item => {
+                const isEquipped = (this.equipped[this.currentShopTab] === item.id); 
+                const el = document.createElement('div'); el.className = `shop-item ${item.owned ? 'owned' : ''} ${isEquipped ? 'equipped' : ''}`;
+                el.onclick = () => Game.handleShopItemClick(item.id);
+                
+                let previewHtml = '';
+                if(this.currentShopTab === 'env') { previewHtml = `<div class="preview-box ${item.css}" style="--c1:${item.c1};--c2:${item.c2};"></div>`; }
+                else if(this.currentShopTab === 'cardFace') { 
+                    let iconStr = this.shopItems.find(x => x.id === item.id).icon || '🃏';
+                    previewHtml = `<div class="preview-box cf-${item.val}"><div class="card" style="--c1:${item.c1};--c2:${item.c2}; width:20px;height:30px;border-radius:2px;"><div style="font-size:10px; opacity:0.8; line-height:30px; text-align:center; width:100%; height:100%; position:absolute;">${iconStr}</div></div></div>`; 
+                }
+                else { previewHtml = `<div class="preview-box">${item.val}</div>`; }
+                
+                let statusText = isEquipped ? `<span class="item-cost" style="color:var(--p5-white);">[已裝備]</span>` : (item.owned ? `<span class="item-cost" style="color:#aaa;">[已擁有]</span>` : `<span class="item-cost"><i class="ui-icon ui-pts"></i>${item.cost}</span>`);
+                
+                el.innerHTML = `${previewHtml}<div class="item-info"><span class="item-name">${item.name}</span>${statusText}</div>`; grid.appendChild(el);
+            });
+        }
+    },
+    
+    handleShopItemClick(id) {
+        const item = this.shopItems.find(i => i.id === id); if (!item) return;
+        if (item.owned) { this.equipItem(id); } 
+        else {
+            if (this.stats.points >= item.cost) {
+                this.stats.points -= item.cost; item.owned = true; Audio.sfx.buy();
+                this.updateStatsHUD(); this.equipItem(id);
+            } else { VFX.showToast("點數不足！"); }
+        }
+    },
+
+    equipTitle(id) { if(this.equipped.title === id) { this.equipped.title = null; } else { this.equipped.title = id; } this.updateStatsHUD(); this.renderShop(); },
+    
+    equipItem(id) { 
+        const item = this.shopItems.find(i => i.id === id); if(!item || !item.owned) return; 
+        if(this.equipped[item.cat] === id) { this.equipped[item.cat] = null; this.applyEquipState(item.cat); VFX.showToast(`卸下：${item.name}`); } 
+        else { this.equipped[item.cat] = id; this.applyEquipState(item.cat); VFX.showToast(`裝備：${item.name}`); } 
+        this.renderShop(); 
+    },
+    
+    applyEquipState(cat) {
+        if(cat === 'cardFace') { 
+            const id = this.equipped['cardFace'];
+            if(id) {
+                const item = this.shopItems.find(i => i.id === id);
+                document.getElementById('card-area').className = `cf-${id}`;
+                document.getElementById('card-area').style.setProperty('--c1', item.c1);
+                document.getElementById('card-area').style.setProperty('--c2', item.c2);
+            } else {
+                document.getElementById('card-area').className = '';
+            }
+        }
+        else if(cat === 'env') { 
+            const id = this.equipped['env'];
+            if(id) {
+                const item = this.shopItems.find(i => i.id === id);
+                document.getElementById('tower-bg-layer').className = id;
+                document.getElementById('tower-bg-layer').style.setProperty('--c1', item.c1);
+                document.getElementById('tower-bg-layer').style.setProperty('--c2', item.c2);
+            } else {
+                document.getElementById('tower-bg-layer').className = '';
+            }
+        }
+        else if(cat === 'avatar') { 
+            const p = document.getElementById('p-avatar'); 
+            if(p) p.textContent = this.getEquipVal('avatar', '🚶'); 
+        }
+        else if(cat === 'pet') { 
+            const p = document.getElementById('p-pet'); 
+            if(p) p.textContent = this.getEquipVal('pet', ''); 
+        }
+    }
+};
+
+window.onload = () => { Game.initShop(); Game.runSplashAnimation(); };
+</script>
+</body>
+</html>
+
+
